@@ -137,3 +137,21 @@ def balance_plot(before: pd.DataFrame, after: pd.DataFrame, ax=None):
     ax.set_xlabel("|SMD|")
     ax.legend()
     return ax
+
+
+def pareto_plot(effects, margin=None, ax=None):
+    """Pareto chart of absolute effects, largest first.
+
+    ``margin`` draws a reference line, for example the margin of error from
+    :func:`doe4all.lenth`.
+    """
+    ax = _axes(ax)
+    e = _effect_series(effects).abs().sort_values(ascending=False)
+    ax.bar([str(i) for i in e.index], e.to_numpy())
+    if margin is not None:
+        ax.axhline(float(margin), color="red", linestyle="--", label="margin")
+        ax.legend()
+    ax.set_ylabel("|Effect|")
+    ax.set_title("Pareto chart of effects")
+    ax.tick_params(axis="x", labelrotation=45)
+    return ax

@@ -131,3 +131,6 @@ def test_new_result_types():
     df = pd.DataFrame({"x": rng.normal(size=40)})
     df["y"] = rng.poisson(np.exp(0.3 * df["x"])).astype(float)
     assert isinstance(d.glm(df, "y", "x", family="poisson"), d.GLMResult)
+    fac = d.full_factorial({"A": [-1, 1], "B": [-1, 1]}, replicates=3)
+    fac["y"] = 1.0 + fac["A"] + rng.normal(size=len(fac))
+    assert isinstance(d.select_model(fac, "y", ["A", "B"]), d.SelectionResult)
