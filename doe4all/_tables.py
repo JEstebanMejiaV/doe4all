@@ -13,7 +13,7 @@ PB_GENERATORS = {
 
 # Balanced incomplete block designs as lists of blocks of treatment indices.
 # Keys are (v, k).
-BIBD_CATALOG = {
+BIBD_CATALOG: dict[tuple[int, int], list[tuple[int, ...]]] = {
     (4, 3): [(0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3)],
     (7, 3): [tuple(sorted(((x + s) % 7) for x in (0, 1, 3))) for s in range(7)],
     (7, 4): [tuple(sorted(((x + s) % 7) for x in (0, 1, 2, 4))) for s in range(7)],

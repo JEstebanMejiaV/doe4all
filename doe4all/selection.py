@@ -151,7 +151,7 @@ def select_model(
         current = list(universe)
     else:
         current = []
-    rows = [(0, "start", "", None, len(current))]
+    rows: list[tuple] = [(0, "start", "", None, len(current))]
 
     def partial_p(terms, extra=None, drop=None):
         """Partial F-test p-value for adding ``extra`` or dropping ``drop``."""
@@ -186,7 +186,7 @@ def select_model(
                         move = ("add", t, p)
         else:
             base = score(current)
-            best = (base, None)
+            best: tuple[float, tuple[str, tuple[str, ...]] | None] = (base, None)
             if direction in ("backward", "both"):
                 for t in removable(current):
                     s = score([u for u in current if u != t])

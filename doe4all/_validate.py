@@ -19,7 +19,7 @@ def check_int(name: str, value, minimum: int | None = None) -> int:
 def check_open_unit(name: str, value) -> float:
     if not isinstance(value, numbers.Real) or isinstance(value, bool):
         raise TypeError(f"{name} must be a real number, got {type(value).__name__}")
-    if not 0.0 < value < 1.0:
+    if not 0.0 < float(value) < 1.0:
         raise ValueError(f"{name} must be in the open interval (0, 1), got {value}")
     return float(value)
 
@@ -27,7 +27,7 @@ def check_open_unit(name: str, value) -> float:
 def check_positive(name: str, value) -> float:
     if not isinstance(value, numbers.Real) or isinstance(value, bool):
         raise TypeError(f"{name} must be a real number, got {type(value).__name__}")
-    if not value > 0:
+    if not float(value) > 0:
         raise ValueError(f"{name} must be > 0, got {value}")
     return float(value)
 

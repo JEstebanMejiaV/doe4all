@@ -50,7 +50,7 @@ def ancova(
     if typ not in (2, 3):
         raise ValueError(f"typ must be 2 or 3, got {typ!r}")
     df, factors, covariates = _prepare(data, response, factors, covariates)
-    terms = [(c,) for c in covariates]
+    terms: list[tuple[str, ...]] = [(c,) for c in covariates]
     for r in range(1, min(max_order, len(factors)) + 1):
         terms.extend(itertools.combinations(factors, r))
     return _anova_marginal(df, response, terms, None, set(factors), typ)
@@ -70,7 +70,8 @@ def homogeneity_of_slopes(
     """
     covariates = [covariates] if isinstance(covariates, str) else list(covariates)
     df, _, covariates = _prepare(data, response, [factor], covariates)
-    terms = [(c,) for c in covariates] + [(factor,)]
+    terms: list[tuple[str, ...]] = [(c,) for c in covariates]
+    terms.append((factor,))
     terms += [(factor, c) for c in covariates]
     tab = _anova_marginal(df, response, terms, None, {factor}, 3)
     names = [f"{factor}:{c}" for c in covariates]

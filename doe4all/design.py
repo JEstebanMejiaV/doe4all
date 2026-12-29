@@ -102,7 +102,7 @@ def _defining_words(generators: str) -> tuple[list[str], list[frozenset]]:
     words = set()
     for r in range(1, len(basic) + 1):
         for combo in itertools.combinations(basic, r):
-            w = frozenset()
+            w: frozenset = frozenset()
             for c in combo:
                 w = w ^ c
             words.add(w)
@@ -158,8 +158,8 @@ def taguchi(name: str) -> pd.DataFrame:
     """
     key = str(name).upper()
     if key == "L9":
-        a, b = np.meshgrid(range(3), range(3), indexing="ij")
-        a, b = a.ravel(), b.ravel()
+        ga, gb = np.meshgrid(range(3), range(3), indexing="ij")
+        a, b = ga.ravel(), gb.ravel()
         cols = np.column_stack([a, b, (a + b) % 3, (a + 2 * b) % 3]) + 1
     elif key in {"L4", "L8", "L12", "L16"}:
         n = int(key[1:])
@@ -275,8 +275,8 @@ def bibd(
     k = check_int("block_size", block_size, 2)
     if k >= v:
         raise ValueError("block_size must be smaller than the number of treatments")
-    blocks = _tables.BIBD_CATALOG.get((v, k))
-    if blocks is None:
+    blocks: list = _tables.BIBD_CATALOG.get((v, k)) or []
+    if not blocks:
         if math.comb(v, k) > 200:
             raise ValueError(
                 f"no balanced incomplete block design available for v={v}, k={k}"
