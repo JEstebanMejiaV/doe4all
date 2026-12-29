@@ -1,0 +1,139 @@
+"""Optional matplotlib plots. Install with ``pip install doe4all[plots]``."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+
+def _plt():
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError as e:
+        raise ImportError(
+            "matplotlib is required for plots; install it with 'pip install doe4all[plots]'"
+        ) from e
+    return plt
+
+
+def _axes(ax):
+    plt = _plt()
+    return ax if ax is not None else plt.subplots()[1]
+
+
+def _effect_series(effects) -> pd.Series:
+    if isinstance(effects, pd.DataFrame):
+        effects = effects.iloc[:, 0]
+    return pd.Series(effects, dtype=float)
+
+
+def normal_plot(effects, ax=None):
+    """Normal probability plot of effects."""
+    ax = _axes(ax)
+    e = _effect_series(effects).sort_values()
+    m = len(e)
+    q = stats.norm.ppf((np.arange(1, m + 1) - 0.5) / m)
+    ax.scatter(e.to_numpy(), q)
+    for name, x, y in zip(e.index, e.to_numpy(), q):
+        ax.annotate(str(name), (x, y), fontsize=8)
+    ax.set_xlabel("Effect")
+    ax.set_ylabel("Normal quantile")
+    ax.set_title("Normal plot of effects")
+    return ax
+
+
+def half_normal_plot(effects, ax=None):
+    """Half-normal plot of absolute effects."""
+    ax = _axes(ax)
+    e = _effect_series(effects).abs().sort_values()
+    m = len(e)
+    q = stats.norm.ppf(0.5 + 0.5 * (np.arange(1, m + 1) - 0.5) / m)
+    ax.scatter(e.to_numpy(), q)
+    for name, x, y in zip(e.index, e.to_numpy(), q):
+        ax.annotate(str(name), (x, y), fontsize=8)
+    ax.set_xlabel("|Effect|")
+    ax.set_ylabel("Half-normal quantile")
+    ax.set_title("Half-normal plot of effects")
+    return ax
+
+
+def main_effects_plot(data: pd.DataFrame, response: str, factors):
+    """Mean response at each level of each factor. Returns the Figure."""
+    plt = _plt()
+    factors = list(factors)
+    fig, axes = plt.subplots(1, len(factors), sharey=True, squeeze=False)
+    for ax, f in zip(axes[0], factors):
+        means = data.groupby(f)[response].mean()
+        ax.plot([str(i) for i in means.index], means.to_numpy(), marker="o")
+        ax.set_xlabel(f)
+    axes[0][0].set_ylabel(response)
+    fig.suptitle("Main effects")
+    return fig
+
+
+def interaction_plot(data: pd.DataFrame, response: str, x: str, trace: str, ax=None):
+    """Interaction plot: mean response by ``x`` with one line per ``trace`` level."""
+    ax = _axes(ax)
+    means = data.groupby([trace, x])[response].mean().unstack(trace)
+    for col in means.columns:
+        ax.plot(
+            [str(i) for i in means.index],
+            means[col].to_numpy(),
+            marker="o",
+            label=str(col),
+        )
+    ax.set_xlabel(x)
+    ax.set_ylabel(response)
+    ax.legend(title=trace)
+    return ax
+
+
+def residual_plots(fit_result):
+    """Residuals versus fitted values and normal probability plot. Returns the Figure."""
+    plt = _plt()
+    fig, (a1, a2) = plt.subplots(1, 2)
+    a1.scatter(fit_result.fitted, fit_result.residuals)
+    a1.axhline(0, color="gray")
+    a1.set_xlabel("Fitted")
+    a1.set_ylabel("Residual")
+    stats.probplot(fit_result.residuals, plot=a2)
+    return fig
+
+
+def contour_plot(fit_result, x: str, y: str, fixed=None, n: int = 40, ax=None):
+    """Contour plot of the fitted surface over factors ``x`` and ``y``."""
+    from doe4all.analysis import predict
+
+    ax = _axes(ax)
+    d = fit_result.data
+    xs = np.linspace(d[x].min(), d[x].max(), n)
+    ys = np.linspace(d[y].min(), d[y].max(), n)
+    gx, gy = np.meshgrid(xs, ys)
+    grid = pd.DataFrame({x: gx.ravel(), y: gy.ravel()})
+    for col in d.columns:
+        if col in (x, y, fit_result.response) or not pd.api.types.is_numeric_dtype(
+            d[col]
+        ):
+            continue
+        grid[col] = (fixed or {}).get(col, 0.0)
+    z = predict(fit_result, grid).reshape(gx.shape)
+    cs = ax.contourf(gx, gy, z, levels=15)
+    ax.figure.colorbar(cs, ax=ax)
+    ax.set_xlabel(x)
+    ax.set_ylabel(y)
+    return ax
+
+
+def balance_plot(before: pd.DataFrame, after: pd.DataFrame, ax=None):
+    """Absolute SMD per covariate before and after adjustment (love plot)."""
+    ax = _axes(ax)
+    pos = np.arange(len(before))
+    ax.scatter(before["smd"].abs(), pos, label="before")
+    ax.scatter(after["smd"].reindex(before.index).abs(), pos, label="after")
+    ax.set_yticks(pos)
+    ax.set_yticklabels(list(before.index))
+    ax.axvline(0.1, color="gray", linestyle="--")
+    ax.set_xlabel("|SMD|")
+    ax.legend()
+    return ax
