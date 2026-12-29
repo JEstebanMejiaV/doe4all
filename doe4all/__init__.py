@@ -51,6 +51,7 @@ from doe4all.design import (
     split_plot,
     taguchi,
 )
+from doe4all.glm import GLMResult, compare_glm, glm, glm_residuals, predict_glm
 from doe4all.mixed import MixedResult, mixed_model
 from doe4all.nonparametric import friedman, kruskal, permutation_anova, welch_anova
 from doe4all.observational import (
@@ -160,4 +161,9 @@ __all__ = [
     "scheffe",
     "welch_anova",
     "yeo_johnson",
+    "GLMResult",
+    "glm",
+    "predict_glm",
+    "glm_residuals",
+    "compare_glm",
 ]
