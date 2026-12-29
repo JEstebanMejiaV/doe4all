@@ -1,0 +1,234 @@
+import itertools
+
+import numpy as np
+import pandas as pd
+import pytest
+from hypothesis import assume, given, settings
+from hypothesis import strategies as st
+
+import doe4all as d
+from doe4all._formula import build_model_matrix
+
+GRID3 = d.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
+GRID5 = d.full_factorial({"a": np.linspace(-1, 1, 5), "b": np.linspace(-1, 1, 5)})
+QUAD = "a + b + a:b + I(a**2) + I(b**2)"
+
+
+def _X(df, formula):
+    return build_model_matrix(df, formula)[0].to_numpy(float)
+
+
+def _logdet(X):
+    s, ld = np.linalg.slogdet(X.T @ X)
+    return ld if s > 0 else -np.inf
+
+
+# --------------------------------------------------------------- optimal designs
+
+
+@settings(max_examples=15)
+@given(st.integers(3, 6), st.integers(0, 1000))
+def test_d_optimal_matches_brute_force(n, seed):
+    Xc = _X(GRID3, "a + b")
+    best = max(
+        _logdet(Xc[list(c)])
+        for c in itertools.combinations_with_replacement(range(len(Xc)), n)
+    )
+    res = d.optimal_design(GRID3, "a + b", n, "D", seed=seed, n_starts=30)
+    assert res.log_det == pytest.approx(best, abs=1e-8)
+    assert res.criterion == "D" and len(res.design) == n
+
+
+@settings(max_examples=12, deadline=None)
+@given(st.sampled_from(["A", "I", "G"]), st.integers(8, 12), st.integers(0, 1000))
+def test_criteria_beat_random_designs(criterion, n, seed):
+    res = d.optimal_design(GRID5, QUAD, n, criterion, seed=seed, n_starts=6)
+    Xc = _X(GRID5, QUAD)
+    rng = np.random.default_rng(seed)
+    pick = {"A": ("a_value", min), "I": ("i_value", min), "G": ("g_efficiency", max)}[
+        criterion
+    ]
+    for _ in range(15):
+        idx = rng.choice(len(Xc), n, replace=False)
+        sub = GRID5.iloc[idx].reset_index(drop=True)
+        if _logdet(Xc[idx]) == -np.inf:
+            continue
+        other = d.optimal_design.__globals__["_metrics"](Xc[idx], Xc)
+        value = {"A": other[1], "I": other[2], "G": other[3]}[criterion]
+        mine = getattr(res, pick[0])
+        assert pick[1](mine, value) == pytest.approx(mine, rel=1e-9)
+        del sub
+
+
+def test_metrics_for_two_level_orthogonal_design():
+    full = d.full_factorial({"x1": [-1, 1], "x2": [-1, 1], "x3": [-1, 1]})
+    crit = d.design_criteria(full, "x1 + x2 + x3", seed=0)
+    assert crit["d_efficiency"] == pytest.approx(1.0)
+    assert crit["g_efficiency"] == pytest.approx(1.0)
+    assert crit["a_value"] == pytest.approx(4 / 8)
+    assert crit["n_runs"] == 8 and crit["n_params"] == 4
+
+
+@given(st.integers(6, 14), st.integers(0, 1000))
+def test_mean_spv_over_design_points_equals_p(n, seed):
+    rng = np.random.default_rng(seed)
+    design = pd.DataFrame(rng.uniform(-1, 1, size=(n, 2)), columns=["a", "b"])
+    spv = d.prediction_variance(design, "a + b", design)
+    assert spv.mean() == pytest.approx(3.0)
+    assert (spv > 0).all()
+
+
+def test_fds_curve_properties():
+    design = d.central_composite(2, center=3)
+    fds = d.fds_curve(
+        design, "x1 + x2 + x1:x2 + I(x1**2) + I(x2**2)", n_samples=500, seed=1
+    )
+    assert fds["fraction"].iloc[-1] == 1.0
+    assert (np.diff(fds["spv"]) >= 0).all() and (np.diff(fds["fraction"]) > 0).all()
+    region = pd.DataFrame(
+        np.random.default_rng(0).uniform(-1, 1, size=(300, 2)), columns=["x1", "x2"]
+    )
+    formula = "x1 + x2"
+    direct = np.sort(d.prediction_variance(design, formula, region))
+    fds2 = d.fds_curve(design, formula, region=region)
+    assert np.allclose(fds2["spv"], direct)
+    q = fds2["spv"].iloc[149]
+    assert (direct <= q).mean() == pytest.approx(fds2["fraction"].iloc[149])
+    crit = d.design_criteria(design, formula, region=region)
+    assert crit["i_value"] == pytest.approx(direct.mean())
+    assert crit["g_max"] == pytest.approx(direct.max())
+
+
+@pytest.mark.parametrize("criterion", ["D", "A", "I", "G"])
+def test_optimal_design_deterministic_and_valid(criterion):
+    a = d.optimal_design(GRID3, "a + b", 5, criterion, seed=4, n_starts=3)
+    b = d.optimal_design(GRID3, "a + b", 5, criterion, seed=4, n_starts=3)
+    pd.testing.assert_frame_equal(a.design, b.design)
+    keys = set(map(tuple, GRID3.to_numpy()))
+    assert all(tuple(r) in keys for r in a.design.to_numpy())
+    assert 0 < a.d_efficiency <= 1 + 1e-9 and 0 < a.g_efficiency <= 1 + 1e-9
+
+
+def test_optimal_design_errors():
+    with pytest.raises(ValueError, match="criterion"):
+        d.optimal_design(GRID3, "a + b", 5, "E")
+    with pytest.raises(ValueError):
+        d.optimal_design(GRID3, "a + b + a:b", 2)
+    big = pd.DataFrame(
+        np.random.default_rng(0).uniform(size=(3200, 2)), columns=["a", "b"]
+    )
+    with pytest.raises(ValueError, match="G-optimality"):
+        d.optimal_design(big, "a + b", 6, "G", n_starts=1)
+    with pytest.raises(ValueError, match="singular"):
+        d.prediction_variance(GRID3.iloc[:2], "a + b", GRID3)
+    assert d.d_optimal(GRID3, "a + b", 4, seed=0).d_efficiency > 0
+
+
+def test_vectorized_d_optimal_is_fast_enough():
+    cand = d.full_factorial(
+        {n: np.linspace(-1, 1, 5) for n in "abcd"}
+    )  # 625 candidates
+    res = d.d_optimal(cand, "a + b + c + d + a:b + a:c", 14, seed=0, n_starts=2)
+    assert len(res.design) == 14 and res.d_efficiency > 0.5
+
+
+# ------------------------------------------------------------------- augmenting
+
+GEN = "a b c d=ab e=ac f=bc g=abc"
+
+
+def test_foldover_dealiases_main_effects_from_two_factor_interactions():
+    base = d.fractional_factorial(GEN)
+    both = d.foldover(base)
+    assert len(both) == 2 * len(base)
+    assert list(both["block"]) == [1] * 8 + [2] * 8
+    assert (both.drop(columns="block").iloc[8:].to_numpy() == -base.to_numpy()).all()
+    cols = list(base.columns)
+
+    def clash(frame):
+        total = 0.0
+        for m in cols:
+            for p, q in itertools.combinations(cols, 2):
+                total += abs(float(frame[m] @ (frame[p] * frame[q])))
+        return total
+
+    assert clash(base) > 0  # resolution III: main effects aliased with 2fi
+    assert clash(both.drop(columns="block")) == 0  # resolution IV after fold-over
+
+
+def test_single_factor_foldover_clears_that_factor():
+    base = d.fractional_factorial(GEN)
+    res = d.foldover(base, ["a"])
+    cols = [c for c in base.columns if c != "a"]
+    for p, q in itertools.combinations(cols, 2):
+        assert float(res["a"] @ (res[p] * res[q])) == 0
+    assert (res["b"].iloc[8:].to_numpy() == base["b"].to_numpy()).all()
+    assert (res["a"].iloc[8:].to_numpy() == -base["a"].to_numpy()).all()
+
+
+def test_foldover_errors():
+    base = d.fractional_factorial(GEN)
+    with pytest.raises(ValueError):
+        d.foldover(base.replace(1, 2))
+    with pytest.raises(KeyError):
+        d.foldover(base, ["zzz"])
+    with pytest.raises(ValueError):
+        d.foldover(d.foldover(base))
+    with pytest.raises(ValueError):
+        d.foldover(base, [])
+
+
+@given(st.integers(2, 4), st.integers(0, 5))
+def test_axial_points_build_a_central_composite(k, c):
+    base = d.full_factorial({f"x{i + 1}": [-1, 1] for i in range(k)})
+    ccd = d.add_axial_points(base, center=c)
+    pd.testing.assert_frame_equal(
+        ccd, d.central_composite(k, center=c), check_dtype=False
+    )
+    face = d.add_axial_points(base, face=True)
+    assert face.abs().max().max() == 1.0
+    assert d.add_axial_points(base, alpha=2.0).abs().max().max() == 2.0
+    assert len(d.add_center_points(base, 3)) == len(base) + 3
+    assert (d.add_center_points(base, 3).iloc[-3:] == 0).all().all()
+
+
+def test_axial_points_on_a_fraction_use_fraction_size():
+    frac = d.fractional_factorial("a b c d=abc")
+    ccd = d.add_axial_points(frac)
+    assert len(ccd) == 8 + 8
+    assert ccd.abs().max().max() == pytest.approx(8**0.25)
+    with pytest.raises(ValueError):
+        d.add_axial_points(frac, alpha=-1)
+    with pytest.raises(ValueError):
+        d.add_center_points(pd.DataFrame({"a": ["x"]}))
+
+
+@settings(max_examples=15)
+@given(st.integers(1, 5), st.sampled_from(["D", "A", "I"]), st.integers(0, 1000))
+def test_augment_d_optimal_keeps_existing_and_improves_on_random(
+    n_add, criterion, seed
+):
+    existing = d.full_factorial({"a": [-1.0, 1.0], "b": [-1.0, 1.0]})
+    n_add = max(n_add, 2)
+    out = d.augment_d_optimal(existing, GRID3, QUAD, n_add, criterion)
+    assert len(out) == 4 + n_add
+    pd.testing.assert_frame_equal(out.iloc[:4].reset_index(drop=True), existing)
+    keys = set(map(tuple, GRID3.to_numpy()))
+    assert all(tuple(r) in keys for r in out.iloc[4:].to_numpy())
+    X = _X(out, QUAD)
+    if criterion == "D" and X.shape[0] >= X.shape[1]:
+        rng = np.random.default_rng(seed)
+        mine = _logdet(X)
+        for _ in range(20):
+            extra = GRID3.iloc[rng.integers(0, 9, n_add)]
+            other = _logdet(_X(pd.concat([existing, extra]), QUAD))
+            assert mine >= other - 1e-6
+
+
+def test_augment_makes_a_singular_design_estimable():
+    existing = d.full_factorial({"a": [-1.0, 1.0], "b": [-1.0, 1.0]})
+    assert _logdet(_X(existing, QUAD)) == -np.inf
+    out = d.augment_d_optimal(existing, GRID3, QUAD, 4)
+    assert np.isfinite(_logdet(_X(out, QUAD)))
+    with pytest.raises(KeyError):
+        d.augment_d_optimal(existing, GRID3[["a"]], QUAD, 2)

@@ -25,6 +25,12 @@ from doe4all.analysis import (
     tukey,
 )
 from doe4all.ancova import adjusted_means, ancova, homogeneity_of_slopes
+from doe4all.augment import (
+    add_axial_points,
+    add_center_points,
+    augment_d_optimal,
+    foldover,
+)
 from doe4all.design import (
     DesignReport,
     DOptimalResult,
@@ -65,6 +71,13 @@ from doe4all.observational import (
     match_nearest,
     propensity_scores,
     standardized_mean_difference,
+)
+from doe4all.optimal import (
+    OptimalDesignResult,
+    design_criteria,
+    fds_curve,
+    optimal_design,
+    prediction_variance,
 )
 from doe4all.posthoc import adjust_pvalues, games_howell, pairwise_tests, scheffe
 from doe4all.power import (
@@ -176,4 +189,13 @@ __all__ = [
     "bic",
     "loglik",
     "select_model",
+    "OptimalDesignResult",
+    "optimal_design",
+    "prediction_variance",
+    "fds_curve",
+    "design_criteria",
+    "foldover",
+    "add_center_points",
+    "add_axial_points",
+    "augment_d_optimal",
 ]

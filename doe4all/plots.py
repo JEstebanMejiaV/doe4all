@@ -155,3 +155,19 @@ def pareto_plot(effects, margin=None, ax=None):
     ax.set_title("Pareto chart of effects")
     ax.tick_params(axis="x", labelrotation=45)
     return ax
+
+
+def fds_plot(curves, ax=None):
+    """Fraction of design space plot.
+
+    ``curves`` is the output of :func:`doe4all.fds_curve` or a mapping from a
+    label to such a DataFrame, to compare several designs.
+    """
+    ax = _axes(ax)
+    items = {"design": curves} if isinstance(curves, pd.DataFrame) else curves
+    for label, cv in items.items():
+        ax.plot(cv["fraction"], cv["spv"], label=str(label))
+    ax.set_xlabel("Fraction of design space")
+    ax.set_ylabel("Scaled prediction variance")
+    ax.legend()
+    return ax
