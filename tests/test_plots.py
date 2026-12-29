@@ -1,0 +1,79 @@
+import builtins
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import pytest  # noqa: E402
+
+import doe4all as d  # noqa: E402
+from doe4all import plots  # noqa: E402
+
+
+@pytest.fixture
+def model():
+    design = d.central_composite(2, center=3)
+    design["y"] = (
+        5
+        + design["x1"]
+        - 2 * design["x2"]
+        - design["x1"] ** 2
+        + 0.5 * design["x1"] * design["x2"]
+    )
+    design["y"] += np.random.default_rng(0).normal(scale=0.1, size=len(design))
+    return design, d.fit(design, "y", "x1 + x2 + x1:x2 + I(x1**2) + I(x2**2)")
+
+
+@pytest.fixture(autouse=True)
+def _close():
+    yield
+    import matplotlib.pyplot as plt
+
+    plt.close("all")
+
+
+def test_effect_plots(model):
+    eff = d.factorial_effects(
+        d.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1]}), np.arange(8.0)
+    )
+    assert plots.normal_plot(eff) is not None
+    ax = plots.half_normal_plot(eff["effect"])
+    assert ax.get_xlabel() == "|Effect|"
+
+
+def test_main_and_interaction_plots():
+    df = d.full_factorial({"A": ["lo", "hi"], "B": ["lo", "hi"]}, replicates=2)
+    df["y"] = np.arange(len(df), dtype=float)
+    fig = plots.main_effects_plot(df, "y", ["A", "B"])
+    assert len(fig.axes) == 2
+    ax = plots.interaction_plot(df, "y", "A", "B")
+    assert len(ax.lines) == 2
+
+
+def test_residual_and_contour(model):
+    _, f = model
+    assert len(plots.residual_plots(f).axes) == 2
+    assert plots.contour_plot(f, "x1", "x2") is not None
+
+
+def test_balance_plot():
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.normal(size=(60, 2)), columns=["a", "b"])
+    t = np.arange(60) % 2
+    tab = d.balance_table(X, t)
+    assert plots.balance_plot(tab, tab) is not None
+
+
+def test_import_error_without_matplotlib(monkeypatch):
+    real = builtins.__import__
+
+    def fake(name, *a, **k):
+        if name.startswith("matplotlib"):
+            raise ImportError("no matplotlib")
+        return real(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", fake)
+    with pytest.raises(ImportError, match="doe4all\\[plots\\]"):
+        plots.normal_plot(pd.Series([1.0, 2.0, 3.0]))
