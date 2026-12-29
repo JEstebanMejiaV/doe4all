@@ -60,6 +60,87 @@ def _f_test(ss, df, ms_den, df_den):
     return ms, f, float(stats.f.sf(f, df, df_den))
 
 
+def _anova_marginal(df, response, terms, block, cat, typ) -> pd.DataFrame:
+    """ANOVA table with Type II or Type III sums of squares."""
+    y = df[response].to_numpy(float)
+    n = len(y)
+    base = [np.ones((n, 1))]
+    if block:
+        base.append(
+            build_model_matrix(df, f"{block} - 1", categorical=cat, coding="sum")[
+                0
+            ].to_numpy(float)
+        )
+    mats = {
+        t: build_model_matrix(df, ":".join(t) + " - 1", categorical=cat, coding="sum")[
+            0
+        ].to_numpy(float)
+        for t in terms
+    }
+
+    def rss_of(ts):
+        return _linmodel.rss(np.hstack(base + [mats[t] for t in ts]), y)
+
+    rss_full, rank_full = rss_of(terms)
+    df_res = n - rank_full
+    if df_res <= 0:
+        raise ValueError(
+            "no residual degrees of freedom; reduce max_order or replicate runs"
+        )
+    ms_res = rss_full / df_res
+    rows, index = [], []
+    for t in terms:
+        if typ == 3:
+            m0 = [u for u in terms if u != t]
+        else:
+            m0 = [u for u in terms if not set(t) <= set(u)]
+        rss0, r0 = rss_of(m0)
+        rss1, r1 = rss_of(m0 + [t])
+        d = r1 - r0
+        if d <= 0:
+            continue
+        ss = max(rss0 - rss1, 0.0)
+        ms, f, p = _f_test(ss, d, ms_res, df_res)
+        rows.append([ss, d, ms, f, p])
+        index.append(":".join(t))
+    rows.append([rss_full, df_res, ms_res, np.nan, np.nan])
+    index.append("Residual")
+    total = float(((y - y.mean()) ** 2).sum())
+    rows.append([total, n - 1, np.nan, np.nan, np.nan])
+    index.append("Total")
+    return pd.DataFrame(
+        rows, index=index, columns=["sum_sq", "df", "mean_sq", "F", "p_value"]
+    )
+
+
+def effect_sizes(table: pd.DataFrame) -> pd.DataFrame:
+    """Add eta squared, partial eta squared and omega squared to an ANOVA table.
+
+    ``table`` is the output of :func:`anova` or :func:`anova_oneway` (it must
+    contain a ``Residual`` row; a ``Total`` row is used when present). Rows for
+    ``Residual``, ``Total`` and ``Whole-plot error`` are not scored.
+    """
+    check_dataframe("table", table)
+    for col in ("sum_sq", "df", "mean_sq"):
+        if col not in table.columns:
+            raise KeyError(col)
+    if "Residual" not in table.index:
+        raise KeyError("Residual")
+    skip = {"Residual", "Total", "Whole-plot error"}
+    ss_res = float(table.loc["Residual", "sum_sq"])
+    ms_res = float(table.loc["Residual", "mean_sq"])
+    if "Total" in table.index:
+        ss_tot = float(table.loc["Total", "sum_sq"])
+    else:
+        ss_tot = float(table["sum_sq"].sum())
+    out = table.loc[[i for i in table.index if i not in skip]].copy()
+    ss, dfs = out["sum_sq"], out["df"]
+    out["eta_sq"] = ss / ss_tot
+    out["partial_eta_sq"] = ss / (ss + ss_res)
+    out["omega_sq"] = ((ss - dfs * ms_res) / (ss_tot + ms_res)).clip(lower=0.0)
+    return out[["eta_sq", "partial_eta_sq", "omega_sq"]]
+
+
 def anova(
     data: pd.DataFrame,
     response: str,
@@ -67,17 +148,27 @@ def anova(
     block: str | None = None,
     max_order: int = 2,
     whole_plot: str | None = None,
+    typ: int = 1,
 ) -> pd.DataFrame:
-    """Multi-factor ANOVA with sequential (Type I) sums of squares.
+    """Multi-factor ANOVA with Type I, II or III sums of squares.
 
-    Factors are treated as categorical. ``block`` adds a blocking term first.
+    Factors are treated as categorical. ``block`` adds a blocking term that is
+    always adjusted for. ``typ=1`` (default) uses sequential sums of squares in
+    the order main effects, then interactions. ``typ=2`` adjusts each term for
+    all terms that do not contain it. ``typ=3`` adjusts each term for all other
+    terms (sum-to-zero coding). For balanced data the three types agree. For
+    types 2 and 3 the term sums of squares need not add up to the total.
+
     With ``whole_plot`` (an identifier column), factors that are constant within
     each whole plot are tested against the whole-plot error term and the
-    remaining terms against the residual. For balanced data the sequential and
-    marginal sums of squares are equal.
+    remaining terms against the residual (type 1 only).
     """
     check_dataframe("data", data)
     check_int("max_order", max_order, 1)
+    if typ not in (1, 2, 3):
+        raise ValueError(f"typ must be 1, 2 or 3, got {typ!r}")
+    if typ != 1 and whole_plot:
+        raise ValueError("whole_plot is only supported with typ=1")
     factors = list(factors)
     extra = [c for c in (block, whole_plot) if c]
     require_columns(data, [response, *factors, *extra])
@@ -92,6 +183,9 @@ def anova(
     terms: list[tuple[str, ...]] = []
     for r in range(1, min(max_order, len(factors)) + 1):
         terms.extend(itertools.combinations(factors, r))
+
+    if typ != 1:
+        return _anova_marginal(df, response, terms, block, cat, typ)
 
     wp_factors: set[str] = set()
     if whole_plot:
@@ -335,6 +429,42 @@ def predict(fit_result: FitResult, newdata: pd.DataFrame) -> np.ndarray:
     X, _ = build_model_matrix(newdata, fit_result.formula)
     X = X.reindex(columns=fit_result.coefficients.index, fill_value=0.0)
     return X.to_numpy(float) @ fit_result.coefficients["estimate"].to_numpy()
+
+
+def conf_int(fit_result: FitResult, level: float = 0.95) -> pd.DataFrame:
+    """Confidence intervals for the model coefficients (t distribution)."""
+    check_open_unit("level", level)
+    if fit_result.df_resid <= 0:
+        raise ValueError("no residual degrees of freedom for confidence intervals")
+    tcrit = float(stats.t.ppf(1 - (1 - level) / 2, fit_result.df_resid))
+    est = fit_result.coefficients["estimate"]
+    se = fit_result.coefficients["std_error"]
+    return pd.DataFrame({"lower": est - tcrit * se, "upper": est + tcrit * se})
+
+
+def predict_interval(
+    fit_result: FitResult,
+    newdata: pd.DataFrame,
+    level: float = 0.95,
+    kind: str = "prediction",
+) -> pd.DataFrame:
+    """Predictions with ``"confidence"`` (mean response) or ``"prediction"`` intervals."""
+    check_open_unit("level", level)
+    if kind not in ("confidence", "prediction"):
+        raise ValueError("kind must be 'confidence' or 'prediction'")
+    if fit_result.df_resid <= 0:
+        raise ValueError("no residual degrees of freedom for intervals")
+    X = build_model_matrix(newdata, fit_result.formula)[0]
+    X = X.reindex(columns=fit_result.coefficients.index, fill_value=0.0)
+    Xn = X.to_numpy(float)
+    Xf = fit_result.model_matrix.to_numpy(float)
+    xtx_inv = np.linalg.inv(Xf.T @ Xf)
+    var_mean = fit_result.sigma2 * np.einsum("ij,jk,ik->i", Xn, xtx_inv, Xn)
+    var = var_mean + (fit_result.sigma2 if kind == "prediction" else 0.0)
+    tcrit = float(stats.t.ppf(1 - (1 - level) / 2, fit_result.df_resid))
+    mean = Xn @ fit_result.coefficients["estimate"].to_numpy()
+    half = tcrit * np.sqrt(var)
+    return pd.DataFrame({"fit": mean, "lower": mean - half, "upper": mean + half})
 
 
 def diagnostics(fit_result: FitResult) -> pd.DataFrame:
