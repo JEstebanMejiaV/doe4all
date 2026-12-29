@@ -299,6 +299,7 @@ def test_two_group_posthoc_reduce_to_t_tests(seed):
     ] == pytest.approx(pooled.pvalue)
 
 
+@pytest.mark.slow
 @settings(max_examples=12)
 @given(st.integers(3, 5), st.integers(3, 8), st.integers(0, 10_000))
 def test_scheffe_more_conservative_than_tukey(k, n, seed):
