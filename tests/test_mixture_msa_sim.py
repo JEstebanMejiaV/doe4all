@@ -148,3 +148,255 @@ def test_mixture_errors():
     fit = d.mixture_fit(des, "y", ["x1", "x2", "x3"], "linear")
     with pytest.raises(ValueError):
         d.predict_mixture(fit, pd.DataFrame({"x1": [0.5], "x2": [0.2], "x3": [0.1]}))
+
+
+# ---------------------------------------------------------------- gauge R&R
+
+
+def _grr(seed, parts=10, ops=3, reps=3, s_part=5.0, s_op=1.0, s_int=0.5, s_e=0.5):
+    rng = np.random.default_rng(seed)
+    pe, oe = rng.normal(0, s_part, parts), rng.normal(0, s_op, ops)
+    ie = rng.normal(0, s_int, (parts, ops))
+    rows = [
+        (p, o, 50 + pe[p] + oe[o] + ie[p, o] + rng.normal(0, s_e))
+        for p in range(parts)
+        for o in range(ops)
+        for _ in range(reps)
+    ]
+    return pd.DataFrame(rows, columns=["part", "op", "y"])
+
+
+@settings(max_examples=25)
+@given(st.integers(0, 10_000), st.integers(2, 4), st.integers(2, 3))
+def test_gauge_rr_matches_anova_and_identities(seed, ops, reps):
+    df = _grr(seed, parts=8, ops=ops, reps=reps)
+    res = d.gauge_rr(df, "y", "part", "op")
+    ref = d.anova(df, "y", ["part", "op"])
+    for src, row in (("part", "part"), ("op", "op"), ("part*op", "part:op")):
+        assert res.anova.loc[src, "mean_sq"] == pytest.approx(ref.loc[row, "mean_sq"])
+        assert res.anova.loc[src, "sum_sq"] == pytest.approx(ref.loc[row, "sum_sq"])
+    assert res.anova.loc["Repeatability", "mean_sq"] == pytest.approx(
+        ref.loc["Residual", "mean_sq"]
+    )
+    c = res.components
+    assert (c["variance"] >= 0).all()
+    assert c.loc["Total Gauge R&R", "variance"] == pytest.approx(
+        c.loc["Repeatability", "variance"] + c.loc["Reproducibility", "variance"]
+    )
+    assert c.loc["Total Variation", "variance"] == pytest.approx(
+        c.loc["Total Gauge R&R", "variance"] + c.loc["Part-to-Part", "variance"]
+    )
+    assert c.loc["Total Gauge R&R", "pct_contribution"] + c.loc[
+        "Part-to-Part", "pct_contribution"
+    ] == pytest.approx(100)
+    assert c.loc["Total Variation", "pct_study_var"] == pytest.approx(100)
+    assert res.ndc == pytest.approx(
+        1.41 * c.loc["Part-to-Part", "std_dev"] / c.loc["Total Gauge R&R", "std_dev"]
+    )
+    assert c.loc["Total Variation", "study_var"] == pytest.approx(
+        6 * c.loc["Total Variation", "std_dev"]
+    )
+
+
+def test_gauge_rr_recovers_known_components():
+    df = _grr(1, parts=30, ops=6, reps=4, s_part=5.0, s_op=1.5, s_int=0.0, s_e=0.8)
+    res = d.gauge_rr(df, "y", "part", "op")
+    c = res.components["variance"]
+    assert res.interaction_pooled
+    assert c["Repeatability"] == pytest.approx(0.64, rel=0.25)
+    assert c["Part-to-Part"] == pytest.approx(25.0, rel=0.4)
+    assert c["op"] == pytest.approx(2.25, rel=0.9)
+    good = d.gauge_rr(
+        _grr(2, s_part=10, s_op=0.1, s_int=0.05, s_e=0.1), "y", "part", "op"
+    )
+    assert (
+        good.ndc > 10 and good.components.loc["Total Gauge R&R", "pct_study_var"] < 10
+    )
+
+
+def test_gauge_rr_interaction_not_pooled_when_significant():
+    df = _grr(3, parts=12, ops=3, reps=4, s_int=4.0, s_e=0.3)
+    res = d.gauge_rr(df, "y", "part", "op")
+    assert not res.interaction_pooled
+    assert res.components.loc["op*part", "variance"] > 1.0
+    forced = d.gauge_rr(df, "y", "part", "op", alpha_interaction=0.999999)
+    assert not forced.interaction_pooled
+
+
+def test_gauge_rr_errors():
+    df = _grr(0)
+    with pytest.raises(ValueError, match="balanced"):
+        d.gauge_rr(df.iloc[:-1], "y", "part", "op")
+    with pytest.raises(ValueError, match="2 replicates"):
+        d.gauge_rr(df.groupby(["part", "op"]).head(1), "y", "part", "op")
+    with pytest.raises(ValueError, match="2 operators"):
+        d.gauge_rr(df[df["op"] == 0], "y", "part", "op")
+    with pytest.raises(KeyError):
+        d.gauge_rr(df, "y", "zzz", "op")
+    with pytest.raises(ValueError):
+        d.gauge_rr(df.assign(y=1.0), "y", "part", "op")
+
+
+# ----------------------------------------------------------------- capability
+
+
+def test_capability_formulas():
+    rng = np.random.default_rng(0)
+    x = rng.normal(10.0, 0.5, 500)
+    res = d.capability(x, lsl=8.0, usl=12.0)
+    s_w = np.mean(np.abs(np.diff(x))) / 1.128
+    s_o = x.std(ddof=1)
+    assert res.sigma_within == pytest.approx(
+        s_w
+    ) and res.sigma_overall == pytest.approx(s_o)
+    assert res.cp == pytest.approx(4.0 / (6 * s_w))
+    assert res.pp == pytest.approx(4.0 / (6 * s_o))
+    assert res.cpk == pytest.approx(min(12 - x.mean(), x.mean() - 8) / (3 * s_w))
+    assert res.ppk == pytest.approx(min(12 - x.mean(), x.mean() - 8) / (3 * s_o))
+    assert res.cpm == pytest.approx(
+        4.0 / (6 * np.sqrt(s_o**2 + (x.mean() - 10.0) ** 2))
+    )
+    expect = (
+        stats.norm.cdf((8 - x.mean()) / s_o) + stats.norm.sf((12 - x.mean()) / s_o)
+    ) * 1e6
+    assert res.ppm_expected == pytest.approx(expect)
+    assert res.n == 500 and res.cp > 1.0
+
+
+@given(st.integers(0, 1000), st.floats(0.0, 1.0))
+def test_capability_shift_properties(seed, shift):
+    x = np.random.default_rng(seed).normal(10.0, 0.5, 100)
+    base = d.capability(x, 7.0, 13.0)
+    moved = d.capability(x + shift, 7.0, 13.0)
+    assert moved.cp == pytest.approx(base.cp) and moved.pp == pytest.approx(base.pp)
+    assert moved.cpk <= moved.cp + 1e-12 and moved.ppk <= moved.pp + 1e-12
+    shifted_limits = d.capability(x + shift, 7.0 + shift, 13.0 + shift)
+    assert shifted_limits.cpk == pytest.approx(base.cpk)
+    assert shifted_limits.ppm_expected == pytest.approx(base.ppm_expected)
+
+
+def test_capability_one_sided_subgroups_and_errors():
+    rng = np.random.default_rng(1)
+    x = rng.normal(5, 1, 60)
+    up = d.capability(x, usl=9.0)
+    assert np.isnan(up.cp) and up.cpk == pytest.approx(
+        (9 - x.mean()) / (3 * up.sigma_within)
+    )
+    lo = d.capability(x, lsl=1.0)
+    assert lo.ppk == pytest.approx((x.mean() - 1) / (3 * x.std(ddof=1)))
+    sub = d.capability(x, 1.0, 9.0, subgroup_size=5)
+    groups = x.reshape(12, 5)
+    assert sub.sigma_within == pytest.approx(np.sqrt(groups.var(axis=1, ddof=1).mean()))
+    assert d.capability(x, 1.0, 9.0, target=5.0).cpm > 0
+    with pytest.raises(ValueError):
+        d.capability(x)
+    with pytest.raises(ValueError):
+        d.capability(x, lsl=9.0, usl=1.0)
+    with pytest.raises(ValueError):
+        d.capability(np.ones(10), 0.0, 2.0)
+    with pytest.raises(ValueError):
+        d.capability(x[:6], 0.0, 9.0, subgroup_size=5)
+    with pytest.raises(ValueError):
+        d.capability(x, 0.0, 9.0, subgroup_size=0)
+
+
+# --------------------------------------------------------- simulated power
+
+
+def _two_group(n):
+    return pd.DataFrame({"x": np.repeat([-1.0, 1.0], n)})
+
+
+def test_simulated_power_matches_analytic_t_test():
+    n, effect = 20, 0.8
+    res = d.power_design(
+        _two_group(n), "x", {"Intercept": 0.0, "x": effect / 2}, "x", n_sim=4000, seed=1
+    )
+    exact = d.power_ttest(effect, n)
+    se = np.sqrt(exact * (1 - exact) / 4000)
+    assert abs(res.power - exact) < 4 * se
+    assert res.ci[0] <= res.power <= res.ci[1]
+    assert res.n_sim == 4000 and res.alpha == 0.05
+
+
+def test_simulated_type_one_error_and_monotonicity():
+    null = d.power_design(
+        _two_group(20), "x", {"Intercept": 0.0, "x": 0.0}, "x", n_sim=4000, seed=2
+    )
+    assert abs(null.power - 0.05) < 0.02
+    powers = [
+        d.power_design(
+            _two_group(15), "x", {"Intercept": 1.0, "x": e}, "x", n_sim=1500, seed=3
+        ).power
+        for e in (0.1, 0.4, 0.8)
+    ]
+    assert powers[0] < powers[1] < powers[2]
+    a = d.power_design(
+        _two_group(10), "x", {"Intercept": 0.0, "x": 0.5}, "x", n_sim=300, seed=9
+    )
+    b = d.power_design(
+        _two_group(10), "x", {"Intercept": 0.0, "x": 0.5}, "x", n_sim=300, seed=9
+    )
+    assert a == b
+
+
+def test_simulated_power_factorial_interaction():
+    design = d.full_factorial({"A": [-1, 1], "B": [-1, 1]}, replicates=4)
+    coefs = {"Intercept": 0.0, "A": 0.0, "B": 0.0, "A:B": 1.0}
+    res = d.power_design(
+        design, "A + B + A:B", coefs, "A:B", sigma=1.0, n_sim=3000, seed=0
+    )
+    exact = d.power_factorial(design[["A", "B"]], effect=2.0, sigma=1.0)
+    assert abs(res.power - 0.92) < 0.2  # sanity: large interaction, 16 runs
+    assert 0 <= exact <= 1
+    joint = d.power_design(
+        design,
+        "A + B + A:B",
+        {"Intercept": 0, "A": 1.0, "B": 1.0, "A:B": 0.0},
+        ["A", "B"],
+        n_sim=500,
+        seed=1,
+    )
+    assert joint.power > 0.9
+
+
+def test_simulate_power_with_custom_test():
+    def run(rng):
+        a, b = rng.normal(0, 1, 20), rng.normal(0.8, 1, 20)
+        return stats.ttest_ind(a, b).pvalue
+
+    res = d.simulate_power(run, n_sim=3000, seed=4)
+    assert abs(res.power - d.power_ttest(0.8, 20)) < 0.04
+    k0 = d.simulate_power(lambda rng: 1.0, n_sim=100)
+    assert k0.power == 0.0 and k0.ci[0] == 0.0
+    assert k0.ci[1] == pytest.approx(1.96**2 / (100 + 1.96**2), rel=1e-2)
+    with pytest.raises(ValueError):
+        d.simulate_power(lambda rng: float("nan"), n_sim=3)
+    with pytest.raises(ValueError):
+        d.simulate_power(lambda rng: 0.5, n_sim=0)
+
+
+@pytest.mark.parametrize("family", ["poisson", "binomial"])
+def test_simulated_glm_power(family):
+    design = pd.DataFrame({"x": np.repeat([-1.0, 1.0], 40)})
+    big = d.power_design(
+        design, "x", {"Intercept": 0.0, "x": 1.2}, "x", family=family, n_sim=120, seed=1
+    )
+    null = d.power_design(
+        design, "x", {"Intercept": 0.0, "x": 0.0}, "x", family=family, n_sim=200, seed=1
+    )
+    assert big.power > 0.9
+    assert null.power < 0.15
+
+
+def test_power_design_errors():
+    design = _two_group(5)
+    with pytest.raises(ValueError, match="missing coefficients"):
+        d.power_design(design, "x", {"Intercept": 0.0}, "x")
+    with pytest.raises(ValueError, match="not in the model"):
+        d.power_design(design, "x", {"Intercept": 0.0, "x": 1.0}, "zzz")
+    with pytest.raises(ValueError, match="family"):
+        d.power_design(design, "x", {"Intercept": 0.0, "x": 1.0}, "x", family="gamma")
+    tiny = pd.DataFrame({"x": [-1.0, 1.0]})
+    with pytest.raises(ValueError, match="degrees of freedom"):
+        d.power_design(tiny, "x", {"Intercept": 0.0, "x": 1.0}, "x")
