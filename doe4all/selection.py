@@ -75,6 +75,7 @@ def select_model(
     alpha_out: float = 0.10,
     hierarchy: bool = True,
     start: Sequence[str] | None = None,
+    min_resid_df: int = 3,
 ) -> SelectionResult:
     """Stepwise selection of main effects and interactions.
 
@@ -83,9 +84,15 @@ def select_model(
     ``alpha_out``). With ``hierarchy=True`` an interaction is only added when all
     its lower-order parents are in the model, and a term is only dropped when no
     remaining term contains it. Factors must be numeric (for example coded -1/+1).
+
+    Models with fewer than ``min_resid_df`` residual degrees of freedom are never
+    chosen: near saturation the likelihood criteria reward any extra term, so the
+    search would otherwise keep adding noise. Terms that are exactly aliased with
+    the current model (for example in a fold-over design) cannot be added.
     """
     check_dataframe("data", data)
     check_int("max_order", max_order, 1)
+    check_int("min_resid_df", min_resid_df, 1)
     check_open_unit("alpha_in", alpha_in)
     check_open_unit("alpha_out", alpha_out)
     if direction not in ("backward", "forward", "both"):
@@ -117,6 +124,8 @@ def select_model(
 
     def score(terms):
         rss, rank = rss_of(terms)
+        if n - rank < min_resid_df:
+            return float("inf")  # too few residual df to judge the model
         return _gauss_crit(rss, n, rank, "bic" if criterion == "bic" else "aic")
 
     def removable(current):
@@ -129,6 +138,7 @@ def select_model(
 
     def addable(current):
         out = []
+        base_rank = rss_of(current)[1]
         for t in universe:
             if t in current:
                 continue
@@ -139,6 +149,9 @@ def select_model(
                 ]
                 if not all(p in current for p in parents):
                     continue
+            new_rank = rss_of(current + [t])[1]
+            if new_rank <= base_rank or n - new_rank < min_resid_df:
+                continue  # aliased with the current model, or too few df left
             out.append(t)
         return out
 
@@ -160,6 +173,11 @@ def select_model(
         current = list(universe)
     else:
         current = []
+    if current and rss_of(current)[1] < len(current) + 1:
+        raise ValueError(
+            "the starting model is rank deficient (some terms are aliased); "
+            "start from fewer terms or use direction='forward'"
+        )
     rows: list[tuple] = [(0, "start", "", None, len(current))]
 
     def partial_p(terms, extra=None, drop=None):

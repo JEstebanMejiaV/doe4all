@@ -59,6 +59,8 @@ R-squared            0.9894
 
 ## Where next
 
+- [Case studies](cases/index.md): ten realistic worked examples, from a process
+  optimization to an A/B test, each with a plan, the analysis and a decision.
 - [Designing experiments](design.md): factorial, screening, blocked, response
   surface, mixture and optimal designs, and how to augment them.
 - [Analyzing experiments](analysis.md): ANOVA (Types I, II and III), effects,

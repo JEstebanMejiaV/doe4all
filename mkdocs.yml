@@ -37,6 +37,18 @@ nav:
       - Observational studies: observational.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md
+  - Case studies:
+      - cases/index.md
+      - 1. Process optimization: cases/01-process-optimization.md
+      - 2. Robust design: cases/02-robust-design-molding.md
+      - 3. Field trials: cases/03-field-trials.md
+      - 4. Formulation mixture: cases/04-formulation-mixture.md
+      - 5. Gauge and capability: cases/05-measurement-and-capability.md
+      - 6. A/B testing: cases/06-ab-testing.md
+      - 7. Observational study: cases/07-observational-study.md
+      - 8. Counts and times: cases/08-counts-and-times.md
+      - 9. Multicenter trial: cases/09-multicenter-trial.md
+      - 10. Sequential experimentation: cases/10-sequential-experimentation.md
   - API reference:
       - api/index.md
       - Design: api/design.md
