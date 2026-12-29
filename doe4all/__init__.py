@@ -51,6 +51,7 @@ from doe4all.design import (
     split_plot,
     taguchi,
 )
+from doe4all.nonparametric import friedman, kruskal, permutation_anova, welch_anova
 from doe4all.observational import (
     ate_aipw,
     ate_ipw,
@@ -62,12 +63,20 @@ from doe4all.observational import (
     propensity_scores,
     standardized_mean_difference,
 )
+from doe4all.posthoc import adjust_pvalues, games_howell, pairwise_tests, scheffe
 from doe4all.power import (
     power_anova,
     power_factorial,
     power_ttest,
     sample_size_anova,
     sample_size_ttest,
+)
+from doe4all.transform import (
+    TransformResult,
+    box_cox,
+    inverse_box_cox,
+    inverse_yeo_johnson,
+    yeo_johnson,
 )
 
 __version__ = "0.1.0"
@@ -132,7 +141,20 @@ __all__ = [
     "match_nearest",
     "propensity_scores",
     "standardized_mean_difference",
+    "TransformResult",
+    "adjust_pvalues",
+    "box_cox",
     "conf_int",
     "effect_sizes",
+    "friedman",
+    "games_howell",
+    "inverse_box_cox",
+    "inverse_yeo_johnson",
+    "kruskal",
+    "pairwise_tests",
+    "permutation_anova",
     "predict_interval",
+    "scheffe",
+    "welch_anova",
+    "yeo_johnson",
 ]
