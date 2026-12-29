@@ -85,6 +85,15 @@ class MixtureFit:
     residuals: np.ndarray
     response: str
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.mixture_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def mixture_fit(
     data: pd.DataFrame,

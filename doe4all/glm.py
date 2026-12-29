@@ -143,6 +143,15 @@ class GLMResult:
     weights: np.ndarray
     cov: np.ndarray
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.glm_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def _as_vector(name: str, value, data: pd.DataFrame | None, n: int, default: float):
     if value is None:

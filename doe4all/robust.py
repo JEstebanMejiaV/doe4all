@@ -85,6 +85,15 @@ class TaguchiResult:
     predicted_sn: float
     kind: str
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.taguchi_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def taguchi_analysis(
     inner: pd.DataFrame, responses: ArrayLike, kind: str = "larger"

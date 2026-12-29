@@ -34,6 +34,15 @@ class MixedResult:
     n_obs: int
     n_groups: dict[str, int]
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.mixed_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def mixed_model(
     data: pd.DataFrame, response: str, fixed: str, random: Sequence[str]

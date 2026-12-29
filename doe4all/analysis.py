@@ -286,6 +286,15 @@ class LenthResult:
     simultaneous_margin: float
     active: list[str]
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.lenth_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def lenth(effects: pd.Series, alpha: float = 0.05) -> LenthResult:
     """Lenth's pseudo standard error and active effects (|effect| > ME)."""
@@ -390,6 +399,15 @@ class FitResult:
     data: pd.DataFrame
     response: str
     leverage: np.ndarray
+
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.fit_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
 
 
 def fit(data: pd.DataFrame, response: str, formula: str) -> FitResult:
@@ -575,6 +593,15 @@ class RSMResult:
     predicted_response: float
     nature: Literal["maximum", "minimum", "saddle"]
     eigenvalues: np.ndarray
+
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.rsm_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
 
 
 def rsm_formula(factors: Sequence[str]) -> str:

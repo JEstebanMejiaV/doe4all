@@ -28,6 +28,15 @@ class PowerResult:
     n_sim: int
     alpha: float
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.power_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def _wilson(k: int, n: int, level: float = 0.95) -> tuple[float, float]:
     z = float(stats.norm.ppf(1 - (1 - level) / 2))
