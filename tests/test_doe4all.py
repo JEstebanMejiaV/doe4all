@@ -95,14 +95,20 @@ def test_matching_improves_balance(obs_data):
     ps = d.propensity_scores(X, t)
     m = d.match_nearest(ps, t)
     before = abs(d.standardized_mean_difference(X["x"], t))
-    xs = np.concatenate([X["x"].to_numpy()[m["treated_idx"]], X["x"].to_numpy()[m["control_idx"]]])
+    xs = np.concatenate(
+        [X["x"].to_numpy()[m["treated_idx"]], X["x"].to_numpy()[m["control_idx"]]]
+    )
     ts = np.r_[np.ones(len(m)), np.zeros(len(m))]
     assert abs(d.standardized_mean_difference(xs, ts)) < before
 
 
 def test_balance_table_columns(obs_data):
     X, t, _ = obs_data
-    assert list(d.balance_table(X, t).columns) == ["mean_treated", "mean_control", "smd"]
+    assert list(d.balance_table(X, t).columns) == [
+        "mean_treated",
+        "mean_control",
+        "smd",
+    ]
 
 
 def test_propensity_requires_both_groups():
