@@ -232,3 +232,92 @@ def test_augment_makes_a_singular_design_estimable():
     assert np.isfinite(_logdet(_X(out, QUAD)))
     with pytest.raises(KeyError):
         d.augment_d_optimal(existing, GRID3[["a"]], QUAD, 2)
+
+
+# ----------------------------------------------------------------- Taguchi robust
+
+pos = st.floats(0.1, 100)
+
+
+@given(
+    st.lists(st.lists(pos, min_size=3, max_size=3), min_size=1, max_size=6),
+    st.floats(0.2, 5),
+)
+def test_signal_to_noise_formulas_and_scaling(rows, k):
+    y = np.array(rows)
+    assume((y.var(axis=1, ddof=1) > 1e-6 * y.mean(axis=1) ** 2).all())
+    larger = d.signal_to_noise(y, "larger")
+    smaller = d.signal_to_noise(y, "smaller")
+    nominal = d.signal_to_noise(y, "nominal")
+    assert np.allclose(larger, -10 * np.log10((1 / y**2).mean(axis=1)))
+    assert np.allclose(smaller, -10 * np.log10((y**2).mean(axis=1)))
+    assert np.allclose(
+        nominal, 10 * np.log10(y.mean(axis=1) ** 2 / y.var(axis=1, ddof=1))
+    )
+    assert np.allclose(d.signal_to_noise(k * y, "larger"), larger + 20 * np.log10(k))
+    assert np.allclose(d.signal_to_noise(k * y, "smaller"), smaller - 20 * np.log10(k))
+    assert np.allclose(d.signal_to_noise(k * y, "nominal"), nominal)
+    assert np.allclose(d.signal_to_noise(1 / y, "smaller"), larger)
+
+
+def test_signal_to_noise_edge_cases():
+    assert np.isinf(d.signal_to_noise([[2.0, 2.0, 2.0]], "nominal")[0])
+    assert d.signal_to_noise([[10.0, 10.0]], "larger")[0] == pytest.approx(20.0)
+    with pytest.raises(ValueError):
+        d.signal_to_noise([[1.0, -1.0]], "larger")
+    with pytest.raises(ValueError):
+        d.signal_to_noise([[1.0]], "nominal")
+    with pytest.raises(ValueError):
+        d.signal_to_noise([[1.0, 2.0]], "best")
+    with pytest.raises(ValueError):
+        d.signal_to_noise([[1.0, np.nan]], "smaller")
+
+
+def test_crossed_array():
+    inner, outer = d.taguchi("L4"), d.full_factorial({"n1": [-1, 1], "n2": [-1, 1]})
+    cross = d.crossed_array(inner, outer)
+    assert len(cross) == 16
+    assert cross.groupby("inner_run").size().eq(4).all()
+    assert set(cross.columns) == {
+        "c1",
+        "c2",
+        "c3",
+        "n1",
+        "n2",
+        "inner_run",
+        "outer_run",
+    }
+    with pytest.raises(ValueError):
+        d.crossed_array(inner, inner)
+
+
+def test_taguchi_analysis_on_saturated_l8():
+    inner = d.taguchi("L8")
+    rng = np.random.default_rng(0)
+    effect = {"c1": 6.0, "c3": 2.0}
+    base = 50 + sum(v * np.where(inner[c] == 1, 1, -1) for c, v in effect.items())
+    resp = np.asarray(base)[:, None] + rng.normal(scale=0.5, size=(8, 4))
+    res = d.taguchi_analysis(inner, resp, "larger")
+    imp = res.importance
+    assert imp.loc["c1", "rank"] == 1 and imp.loc["c3", "rank"] == 2
+    assert imp["pct_contribution"].sum() == pytest.approx(100.0)
+    assert res.best_levels["c1"] == 1 and res.best_levels["c3"] == 1
+    grand = res.sn.mean()
+    for f, g in res.level_means.groupby("factor"):
+        assert g["mean_sn"].mean() == pytest.approx(grand)
+    assert res.predicted_sn >= grand
+    assert list(res.level_means.columns) == [
+        "factor",
+        "level",
+        "mean_sn",
+        "mean_response",
+    ]
+    assert res.kind == "larger" and len(res.sn) == 8 and len(res.mean) == 8
+
+
+def test_taguchi_analysis_errors():
+    inner = d.taguchi("L4")
+    with pytest.raises(ValueError):
+        d.taguchi_analysis(inner, np.ones((3, 2)), "smaller")
+    with pytest.raises(ValueError, match="infinite"):
+        d.taguchi_analysis(inner, np.ones((4, 3)), "nominal")

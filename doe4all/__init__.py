@@ -60,6 +60,14 @@ from doe4all.design import (
 )
 from doe4all.glm import GLMResult, compare_glm, glm, glm_residuals, predict_glm
 from doe4all.mixed import MixedResult, mixed_model
+from doe4all.mixture import (
+    MixtureFit,
+    from_pseudo,
+    mixture_fit,
+    mixture_optimum,
+    predict_mixture,
+    to_pseudo,
+)
 from doe4all.nonparametric import friedman, kruskal, permutation_anova, welch_anova
 from doe4all.observational import (
     ate_aipw,
@@ -86,6 +94,12 @@ from doe4all.power import (
     power_ttest,
     sample_size_anova,
     sample_size_ttest,
+)
+from doe4all.robust import (
+    TaguchiResult,
+    crossed_array,
+    signal_to_noise,
+    taguchi_analysis,
 )
 from doe4all.selection import SelectionResult, aic, bic, loglik, select_model
 from doe4all.transform import (
@@ -198,4 +212,14 @@ __all__ = [
     "add_center_points",
     "add_axial_points",
     "augment_d_optimal",
+    "TaguchiResult",
+    "signal_to_noise",
+    "crossed_array",
+    "taguchi_analysis",
+    "MixtureFit",
+    "mixture_fit",
+    "predict_mixture",
+    "mixture_optimum",
+    "to_pseudo",
+    "from_pseudo",
 ]
