@@ -409,3 +409,89 @@ def test_permutation_anova_agrees_with_f_test_and_detects_effect():
         d.permutation_anova(df.assign(g=1), "y", "g")
     with pytest.raises(ValueError):
         d.permutation_anova(df, "y", "g", n_perm=0)
+
+
+# -------------------------------------------------------------- mixed models
+
+
+@settings(max_examples=30)
+@given(st.integers(3, 8), st.integers(2, 5), st.integers(0, 10_000))
+def test_mixed_one_way_matches_anova_estimators(groups, reps, seed):
+    rng = np.random.default_rng(seed)
+    u = rng.normal(scale=2.0, size=groups)
+    df = pd.DataFrame(
+        {
+            "g": np.repeat(range(groups), reps),
+            "y": 10 + np.repeat(u, reps) + rng.normal(size=groups * reps),
+        }
+    )
+    tab = d.anova(df, "y", ["g"])
+    msa, mse = tab.loc["g", "mean_sq"], tab.loc["Residual", "mean_sq"]
+    res = d.mixed_model(df, "y", "1", ["g"])
+    assert res.fixed_effects.loc["Intercept", "estimate"] == pytest.approx(
+        df["y"].mean()
+    )
+    assert res.n_obs == groups * reps and res.n_groups == {"g": groups}
+    if msa > mse * 1.001:
+        assert res.variance_components["Residual"] == pytest.approx(mse, rel=1e-3)
+        assert res.variance_components["g"] == pytest.approx(
+            (msa - mse) / reps, rel=1e-2, abs=1e-3 * mse
+        )
+    elif msa < mse * 0.999:
+        sst = ((df["y"] - df["y"].mean()) ** 2).sum()
+        assert res.variance_components["g"] == pytest.approx(0.0, abs=1e-6)
+        assert res.variance_components["Residual"] == pytest.approx(
+            sst / (len(df) - 1), rel=1e-3
+        )
+
+
+def test_mixed_recovers_slope_and_variances():
+    rng = np.random.default_rng(7)
+    g, m = 40, 10
+    x = rng.normal(size=g * m)
+    u = np.repeat(rng.normal(scale=2.0, size=g), m)
+    df = pd.DataFrame(
+        {
+            "g": np.repeat(range(g), m),
+            "x": x,
+            "y": 1 + 2 * x + u + rng.normal(size=g * m),
+        }
+    )
+    res = d.mixed_model(df, "y", "x", ["g"])
+    assert res.fixed_effects.loc["x", "estimate"] == pytest.approx(2.0, abs=0.15)
+    assert res.variance_components["g"] == pytest.approx(4.0, rel=0.5)
+    assert res.variance_components["Residual"] == pytest.approx(1.0, rel=0.25)
+    assert (res.fixed_effects["p_value"] <= 1).all()
+
+
+def test_mixed_split_plot_and_two_random_factors():
+    rng = np.random.default_rng(2)
+    rows = []
+    for wp in range(12):
+        w = wp % 2
+        shift = rng.normal(scale=1.5)
+        for s in (0, 1):
+            rows.append((wp, w, s, shift + 2.0 * w + 1.0 * s + rng.normal(scale=0.5)))
+    df = pd.DataFrame(rows, columns=["wp", "W", "S", "y"])
+    res = d.mixed_model(df, "y", "W + S", ["wp"])
+    assert res.fixed_effects.loc["S", "estimate"] == pytest.approx(1.0, abs=0.5)
+    assert list(res.variance_components.index) == ["wp", "Residual"]
+    df["batch"] = df["wp"] % 3
+    res2 = d.mixed_model(df, "y", "W + S", ["wp", "batch"])
+    assert list(res2.variance_components.index) == ["wp", "batch", "Residual"]
+    assert (res2.variance_components >= 0).all()
+
+
+def test_mixed_errors():
+    df = pd.DataFrame(
+        {"g": [1, 1, 2, 2, 3, 3], "x": [1.0, 2, 3, 4, 5, 6], "y": [1.0, 2, 2, 4, 5, 7]}
+    )
+    with pytest.raises(ValueError):
+        d.mixed_model(df, "y", "x", [])
+    with pytest.raises(KeyError):
+        d.mixed_model(df, "y", "x", ["zzz"])
+    with pytest.raises(ValueError):
+        d.mixed_model(df.assign(g=1), "y", "x", ["g"])
+    with pytest.raises(ValueError, match="aliased"):
+        d.mixed_model(df.assign(x2=df["x"] * 2), "y", "x + x2", ["g"])
+    assert isinstance(d.mixed_model(df, "y", "x", "g"), d.MixedResult)

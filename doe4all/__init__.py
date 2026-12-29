@@ -51,6 +51,7 @@ from doe4all.design import (
     split_plot,
     taguchi,
 )
+from doe4all.mixed import MixedResult, mixed_model
 from doe4all.nonparametric import friedman, kruskal, permutation_anova, welch_anova
 from doe4all.observational import (
     ate_aipw,
@@ -141,6 +142,7 @@ __all__ = [
     "match_nearest",
     "propensity_scores",
     "standardized_mean_difference",
+    "MixedResult",
     "TransformResult",
     "adjust_pvalues",
     "box_cox",
@@ -151,6 +153,7 @@ __all__ = [
     "inverse_box_cox",
     "inverse_yeo_johnson",
     "kruskal",
+    "mixed_model",
     "pairwise_tests",
     "permutation_anova",
     "predict_interval",
