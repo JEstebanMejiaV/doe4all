@@ -153,7 +153,9 @@ def pareto_plot(effects, margin=None, ax=None):
         ax.legend()
     ax.set_ylabel("|Effect|")
     ax.set_title("Pareto chart of effects")
-    ax.tick_params(axis="x", labelrotation=45)
+    for label in ax.get_xticklabels():
+        label.set_rotation(45)
+        label.set_horizontalalignment("right")
     return ax
 
 

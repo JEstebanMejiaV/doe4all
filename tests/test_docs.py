@@ -13,7 +13,7 @@ import pytest
 matplotlib.use("Agg")
 
 DOCS = pathlib.Path(__file__).resolve().parent.parent / "docs"
-PAGES = sorted(DOCS.glob("*.md")) + sorted((DOCS / "cases").glob("*.md"))
+PAGES = sorted(DOCS.glob("*.md"))
 FENCE = re.compile(r"^```python[^\n]*\n(.*?)^```", re.S | re.M)
 
 
@@ -41,7 +41,7 @@ def test_python_blocks_run(page, tmp_path, monkeypatch, capsys):
 
 def test_every_guide_page_has_runnable_examples():
     for page in PAGES:
-        if page.name == "development.md" or page == DOCS / "cases" / "index.md":
+        if page.name == "development.md":
             continue
         assert _blocks(page), f"{page.name} has no python examples"
 

@@ -1,3 +1,6 @@
+# Notebook sources use IPython magics, which Python formatters cannot parse; the
+# stored notebooks are generated.
+exclude: ^(tools/notebooks/src/|docs/notebooks/.*\.ipynb)
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

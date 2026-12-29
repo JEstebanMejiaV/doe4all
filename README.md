@@ -176,10 +176,11 @@ plots.contour_plot(rsm.fit, "x1", "x2")
 
 ## Case studies
 
-The documentation includes ten worked, realistic examples (process optimization,
-robust design, field trials, formulation, gauge R&R and capability, A/B testing,
-observational studies, counts and times, a multicenter trial and staged
-experimentation) in `docs/cases/`. Each one runs as written.
+Ten worked, realistic Jupyter notebooks in `docs/notebooks/` (process optimization, robust
+design, field trials, formulation, gauge R&R and capability, A/B testing, observational
+studies, counts and times, a multicenter trial and staged experimentation). Each one has
+background, the code, the stored output of every step and the plots, so you can read it
+on GitHub without running anything. They are rebuilt with `python tools/notebooks/build.py`.
 
 ## Printing results
 
