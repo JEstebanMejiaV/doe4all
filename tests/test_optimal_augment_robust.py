@@ -321,3 +321,29 @@ def test_taguchi_analysis_errors():
         d.taguchi_analysis(inner, np.ones((3, 2)), "smaller")
     with pytest.raises(ValueError, match="infinite"):
         d.taguchi_analysis(inner, np.ones((4, 3)), "nominal")
+
+
+def test_safe_inverse_flags_singular_matrices():
+    from doe4all.optimal import _safe_inverse
+
+    singular = np.zeros((3, 3))
+    singular[0, 0] = 1.0
+    stack = np.stack([2 * np.eye(3), singular, 4 * np.eye(3)])
+    inv, ok = _safe_inverse(stack)
+    assert ok.tolist() == [True, False, True]
+    assert np.allclose(inv[0], np.eye(3) / 2) and np.allclose(inv[2], np.eye(3) / 4)
+
+
+@pytest.mark.parametrize("criterion", ["A", "I", "G"])
+def test_optimal_design_survives_batch_inversion_failures(monkeypatch, criterion):
+    """Some LAPACK builds raise on near-singular matrices inside a batch (seen on macOS)."""
+    real_inv = np.linalg.inv
+
+    def flaky(a):
+        if a.ndim == 3 and len(a) > 1:
+            raise np.linalg.LinAlgError("Singular matrix")
+        return real_inv(a)
+
+    monkeypatch.setattr(np.linalg, "inv", flaky)
+    res = d.optimal_design(GRID3, "a + b", 5, criterion, seed=0, n_starts=2)
+    assert len(res.design) == 5 and np.isfinite(res.a_value)
