@@ -216,10 +216,9 @@ def capability(
         if target is not None
         else ((lsl + usl) / 2 if lsl is not None and usl is not None else None)
     )
+    cpm: float = nan
     if t is not None and lsl is not None and usl is not None:
-        cpm = (usl - lsl) / (6 * np.sqrt(s_all**2 + (mean - t) ** 2))
-    else:
-        cpm = nan
+        cpm = float((usl - lsl) / (6 * np.sqrt(s_all**2 + (mean - t) ** 2)))
     ppm = 0.0
     if lsl is not None:
         ppm += stats.norm.cdf((lsl - mean) / s_all)

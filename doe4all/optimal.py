@@ -38,6 +38,29 @@ def _matrix(df: pd.DataFrame, formula: str) -> np.ndarray:
     return build_model_matrix(df, formula)[0].to_numpy(float)
 
 
+def _safe_inverse(Ms: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Invert a batch of matrices; returns ``(inverses, ok)``.
+
+    ``slogdet`` can call a matrix well conditioned that some LAPACK builds then
+    refuse to invert (macOS Accelerate raises ``LinAlgError``). Such matrices are
+    reported as not invertible instead of aborting the whole batch.
+    """
+    try:
+        inv = np.linalg.inv(Ms)
+        good = np.isfinite(inv).all(axis=(1, 2))
+        return inv, good
+    except np.linalg.LinAlgError:
+        inv = np.zeros_like(Ms)
+        good = np.zeros(len(Ms), dtype=bool)
+        for i, m in enumerate(Ms):
+            try:
+                inv[i] = np.linalg.inv(m)
+                good[i] = bool(np.isfinite(inv[i]).all())
+            except np.linalg.LinAlgError:
+                pass
+        return inv, good
+
+
 def _objective(Ms: np.ndarray, criterion: str, Xc: np.ndarray, sigma: np.ndarray):
     """Value to minimize for a batch of information matrices (inf if singular)."""
     b = Ms.shape[0]
@@ -49,7 +72,12 @@ def _objective(Ms: np.ndarray, criterion: str, Xc: np.ndarray, sigma: np.ndarray
     if criterion == "D":
         out[ok] = -logdet[ok]
         return out
-    inv = np.linalg.inv(Ms[ok])
+    where = np.flatnonzero(ok)
+    inv, good = _safe_inverse(Ms[where])
+    ok[where[~good]] = False
+    inv = inv[good]
+    if not ok.any():
+        return out
     if criterion == "A":
         out[ok] = np.einsum("nii->n", inv)
     elif criterion == "I":
@@ -117,7 +145,10 @@ def _metrics(X: np.ndarray, Xc: np.ndarray) -> tuple[float, float, float, float,
     sign, logdet = np.linalg.slogdet(M)
     if sign <= 0:
         return 0.0, np.inf, np.inf, 0.0, -np.inf
-    inv = np.linalg.inv(M)
+    try:
+        inv = np.linalg.inv(M)
+    except np.linalg.LinAlgError:
+        return 0.0, np.inf, np.inf, 0.0, -np.inf
     spv = n * np.einsum("ci,ij,cj->c", Xc, inv, Xc)
     return (
         float(np.exp(logdet / p) / n),
@@ -193,7 +224,12 @@ def prediction_variance(
     M = X.T @ X
     if np.linalg.slogdet(M)[0] <= 0 or np.linalg.matrix_rank(M) < M.shape[0]:
         raise ValueError("the design cannot estimate this model (singular X'X)")
-    inv = np.linalg.inv(M)
+    try:
+        inv = np.linalg.inv(M)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError(
+            "the design cannot estimate this model (singular X'X)"
+        ) from exc
     xp = Xp.to_numpy(float)
     return len(X) * np.einsum("ci,ij,cj->c", xp, inv, xp)
 
