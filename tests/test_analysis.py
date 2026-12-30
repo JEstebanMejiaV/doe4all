@@ -152,6 +152,7 @@ def test_lenth_detects_large_effects():
 
 
 # Feature: doe-library, Property 18: Post-hoc equivalence with scipy
+@pytest.mark.slow
 @given(st.integers(2, 5), st.integers(2, 6), st.integers(0, 10_000))
 def test_posthoc_matches_scipy(k, n, seed):
     rng = np.random.default_rng(seed)
@@ -328,6 +329,7 @@ def test_steepest_path_monotone(slopes, ascent, seed):
 
 
 # Feature: doe-library, Property 23: Desirability optimum
+@pytest.mark.slow
 @given(st.floats(1, 5), st.floats(1, 5), st.floats(0.3, 3))
 def test_desirability_optimum(s1, s2, w):
     df = d.full_factorial({"x1": [-1.0, 1.0], "x2": [-1.0, 1.0]}, replicates=2)
