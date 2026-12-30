@@ -24,6 +24,7 @@ from doe4all.analysis import (
     steepest_path,
     tukey,
 )
+from doe4all.ancova import adjusted_means, ancova, homogeneity_of_slopes
 from doe4all.design import (
     DesignReport,
     DOptimalResult,
@@ -73,6 +74,7 @@ from doe4all.power import (
     sample_size_anova,
     sample_size_ttest,
 )
+from doe4all.selection import SelectionResult, aic, bic, loglik, select_model
 from doe4all.transform import (
     TransformResult,
     box_cox,
@@ -166,4 +168,12 @@ __all__ = [
     "predict_glm",
     "glm_residuals",
     "compare_glm",
+    "ancova",
+    "adjusted_means",
+    "homogeneity_of_slopes",
+    "SelectionResult",
+    "aic",
+    "bic",
+    "loglik",
+    "select_model",
 ]
