@@ -1,5 +1,6 @@
 """doe4all: design and analysis of experiments and observational studies."""
 
+from doe4all._format import summary
 from doe4all.analysis import (
     FitResult,
     LenthResult,
@@ -231,4 +232,5 @@ __all__ = [
     "PowerResult",
     "simulate_power",
     "power_design",
+    "summary",
 ]

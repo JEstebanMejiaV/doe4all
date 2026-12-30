@@ -36,6 +36,15 @@ class GaugeRRResult:
     ndc: float
     interaction_pooled: bool
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.grr_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def gauge_rr(
     data: pd.DataFrame,
@@ -161,6 +170,15 @@ class CapabilityResult:
     ppk: float
     cpm: float
     ppm_expected: float
+
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.capability_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
 
 
 def capability(

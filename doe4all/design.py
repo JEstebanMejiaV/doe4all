@@ -429,6 +429,15 @@ class DOptimalResult:
     d_efficiency: float
     log_det: float
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.doptimal_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def _d_efficiency(X: np.ndarray) -> float:
     n, p = X.shape
@@ -479,6 +488,15 @@ class DesignReport:
     n_runs: int
     max_abs_correlation: float
     d_efficiency: float | None
+
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.report_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
 
 
 def evaluate_design(design: pd.DataFrame, formula: str | None = None) -> DesignReport:

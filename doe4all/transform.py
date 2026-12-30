@@ -19,6 +19,15 @@ class TransformResult:
     lmbda: float
     ci: tuple[float, float] | None
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.transform_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def _as_1d(y: ArrayLike) -> np.ndarray:
     a = np.asarray(y, dtype=float)

@@ -48,6 +48,15 @@ class SelectionResult:
     path: pd.DataFrame
     fit: FitResult
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.selection_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def _gauss_crit(rss: float, n: int, p: int, criterion: str) -> float:
     ll = -0.5 * n * (np.log(2 * np.pi) + np.log(max(rss, 1e-300) / n) + 1.0)
