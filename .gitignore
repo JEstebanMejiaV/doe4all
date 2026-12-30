@@ -131,3 +131,31 @@ dmypy.json
 # doe4all
 .hypothesis/
 site/
+
+# Editor, IDE and AI assistant files: local tooling, not part of the project
+.kiro/
+.claude/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.aider*
+.continue/
+.cline/
+.clinerules
+.roo/
+.gemini/
+.codex/
+.junie/
+.augment/
+.trae/
+.copilot/
+.vscode/
+.idea/
+.fleet/
+.zed/
+.history/
+*.code-workspace
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
