@@ -143,3 +143,17 @@ def test_new_result_types():
     assert isinstance(
         d.mixture_fit(mix, "y", ["x1", "x2", "x3"], "linear"), d.MixtureFit
     )
+    grr = pd.DataFrame(
+        [
+            (p, o, 10 + p + 0.1 * o + rng.normal(scale=0.2))
+            for p in range(5)
+            for o in range(2)
+            for _ in range(2)
+        ],
+        columns=["part", "op", "y"],
+    )
+    assert isinstance(d.gauge_rr(grr, "y", "part", "op"), d.GaugeRRResult)
+    assert isinstance(
+        d.capability(rng.normal(10, 1, 50), 5.0, 15.0), d.CapabilityResult
+    )
+    assert isinstance(d.simulate_power(lambda g: 0.01, n_sim=5), d.PowerResult)

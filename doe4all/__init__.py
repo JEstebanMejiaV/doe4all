@@ -68,6 +68,7 @@ from doe4all.mixture import (
     predict_mixture,
     to_pseudo,
 )
+from doe4all.msa import CapabilityResult, GaugeRRResult, capability, gauge_rr
 from doe4all.nonparametric import friedman, kruskal, permutation_anova, welch_anova
 from doe4all.observational import (
     ate_aipw,
@@ -102,6 +103,7 @@ from doe4all.robust import (
     taguchi_analysis,
 )
 from doe4all.selection import SelectionResult, aic, bic, loglik, select_model
+from doe4all.simulation import PowerResult, power_design, simulate_power
 from doe4all.transform import (
     TransformResult,
     box_cox,
@@ -222,4 +224,11 @@ __all__ = [
     "mixture_optimum",
     "to_pseudo",
     "from_pseudo",
+    "GaugeRRResult",
+    "CapabilityResult",
+    "gauge_rr",
+    "capability",
+    "PowerResult",
+    "simulate_power",
+    "power_design",
 ]
