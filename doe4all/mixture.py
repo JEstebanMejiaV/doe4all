@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import itertools
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -26,28 +26,42 @@ def _check_mixture(df: pd.DataFrame, components: Sequence[str]) -> np.ndarray:
     return x
 
 
+def _product(indices: tuple[int, ...]) -> Callable[[np.ndarray], np.ndarray]:
+    def f(x: np.ndarray) -> np.ndarray:
+        return np.prod(x[:, list(indices)], axis=1)
+
+    return f
+
+
+def _gamma(i: int, j: int) -> Callable[[np.ndarray], np.ndarray]:
+    def f(x: np.ndarray) -> np.ndarray:
+        return x[:, i] * x[:, j] * (x[:, i] - x[:, j])
+
+    return f
+
+
 def _terms(components: Sequence[str], model: str):
     """Return (names, functions) of the Scheffe model terms for ``model``."""
     idx = range(len(components))
     names: list[str] = []
-    funcs = []
+    funcs: list[Callable[[np.ndarray], np.ndarray]] = []
     for i in idx:
         names.append(components[i])
-        funcs.append(lambda x, i=i: x[:, i])
+        funcs.append(_product((i,)))
     if model in ("quadratic", "special_cubic", "cubic"):
         for i, j in itertools.combinations(idx, 2):
             names.append(f"{components[i]}:{components[j]}")
-            funcs.append(lambda x, i=i, j=j: x[:, i] * x[:, j])
+            funcs.append(_product((i, j)))
     if model == "cubic":
         for i, j in itertools.combinations(idx, 2):
             names.append(
                 f"{components[i]}:{components[j]}({components[i]}-{components[j]})"
             )
-            funcs.append(lambda x, i=i, j=j: x[:, i] * x[:, j] * (x[:, i] - x[:, j]))
+            funcs.append(_gamma(i, j))
     if model in ("special_cubic", "cubic"):
         for i, j, k in itertools.combinations(idx, 3):
             names.append(f"{components[i]}:{components[j]}:{components[k]}")
-            funcs.append(lambda x, i=i, j=j, k=k: x[:, i] * x[:, j] * x[:, k])
+            funcs.append(_product((i, j, k)))
     return names, funcs
 
 
