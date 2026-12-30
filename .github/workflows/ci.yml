@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 6 * * 1"  # every Monday: catch new releases of numpy, scipy, mypy...
+  workflow_dispatch:  # run by hand on any branch (Actions tab > CI > Run workflow)
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,6 +16,7 @@ jobs:
   lint:
     name: Lint and types
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,6 +37,7 @@ jobs:
   test:
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -40,8 +45,6 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
         include:
           - os: windows-latest
-            python-version: "3.12"
-          - os: macos-latest
             python-version: "3.12"
     env:
       HYPOTHESIS_PROFILE: ci
@@ -60,9 +63,36 @@ jobs:
       - name: pytest
         run: python -m pytest -n auto -ra
 
+  # macOS runners are scarce on GitHub's free plan: a job can wait in the queue for
+  # several minutes (sometimes more than 15) before a machine is assigned, while the
+  # tests themselves take about a minute. So macOS does not run on every pull request.
+  # It runs when changes reach main, every week, and on demand.
+  test-macos:
+    name: Tests (macos-latest, Python 3.12)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      HYPOTHESIS_PROFILE: ci
+      RUN_SLOW: "1"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[plots]" pytest hypothesis pytest-xdist
+      - name: pytest
+        run: python -m pytest -n auto -ra
+
   docs:
     name: Build documentation
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
