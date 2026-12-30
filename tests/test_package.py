@@ -136,3 +136,10 @@ def test_new_result_types():
     assert isinstance(d.select_model(fac, "y", ["A", "B"]), d.SelectionResult)
     cand = d.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
     assert isinstance(d.optimal_design(cand, "a + b", 4, seed=0), d.OptimalDesignResult)
+    tg = d.taguchi_analysis(d.taguchi("L4"), rng.uniform(1, 2, size=(4, 3)))
+    assert isinstance(tg, d.TaguchiResult)
+    mix = d.simplex_lattice(3, 2)
+    mix["y"] = np.arange(len(mix), dtype=float) ** 2
+    assert isinstance(
+        d.mixture_fit(mix, "y", ["x1", "x2", "x3"], "linear"), d.MixtureFit
+    )
