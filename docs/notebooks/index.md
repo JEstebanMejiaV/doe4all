@@ -1,6 +1,6 @@
 # Case studies: worked notebooks
 
-Ten realistic worked examples, each a Jupyter notebook with its **code, narrative and
+Eleven realistic worked examples, each a Jupyter notebook with its **code, narrative and
 results**: the printed output of every step and the plots are stored in the file, so you
 can read them here or on GitHub without running anything. Each one follows the way the
 library is used on real problems: a question from the shop floor, the lab or the clinic,
@@ -28,6 +28,7 @@ a plan, the analysis, a decision, and the mistakes to avoid.
 | 8 | [Defect counts and repair times](08-counts-and-times.ipynb) | Poisson with exposure, overdispersion, quasi-Poisson, gamma regression |
 | 9 | [A multicenter trial](09-multicenter-trial.ipynb) | Sample size, ANCOVA, slope homogeneity, adjusted means, mixed model with clinics |
 | 10 | [Experimenting in stages](10-sequential-experimentation.ipynb) | Fold-over, model search, augmenting a design, fraction-of-design-space plots, reading a ridge |
+| 11 | [Strength training experiments anyone can run](11-strength-training.ipynb) | Plain-language experiments with `doe4all.personal`: comparing options, testing combinations, before and after |
 
 ## Which function for which question?
 

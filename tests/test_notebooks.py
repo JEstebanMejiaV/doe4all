@@ -38,8 +38,8 @@ def _read(path):
     return nbformat.read(path, as_version=4)
 
 
-def test_there_are_ten_notebooks_matching_the_sources():
-    assert len(NOTEBOOKS) == 10
+def test_there_are_eleven_notebooks_matching_the_sources():
+    assert len(NOTEBOOKS) == 11
     assert [p.stem for p in NOTEBOOKS] == [p.stem for p in SOURCES]
 
 
