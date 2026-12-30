@@ -89,6 +89,15 @@ from doe4all.optimal import (
     optimal_design,
     prediction_variance,
 )
+from doe4all.personal import (
+    Plan,
+    Suggestion,
+    how_many_trials,
+    load_plan,
+    plan_before_after,
+    plan_combinations,
+    plan_comparison,
+)
 from doe4all.posthoc import adjust_pvalues, games_howell, pairwise_tests, scheffe
 from doe4all.power import (
     power_anova,
@@ -233,4 +242,11 @@ __all__ = [
     "simulate_power",
     "power_design",
     "summary",
+    "Plan",
+    "Suggestion",
+    "plan_comparison",
+    "plan_combinations",
+    "plan_before_after",
+    "how_many_trials",
+    "load_plan",
 ]
