@@ -18,7 +18,7 @@ import os
 import pathlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 import pandas as pd
@@ -26,6 +26,9 @@ import pandas as pd
 from doe4all.design import full_factorial
 
 from .wording import _plain
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .analysis import Verdict
 
 __all__ = [
     "Plan",
@@ -138,6 +141,26 @@ class Plan:
         target = pathlib.Path(path)
         self.run_sheet.to_csv(target, index=False)
         return target
+
+    def analyze(
+        self, goal: str | float = "higher", noticeable_difference: float | None = None
+    ) -> Verdict:
+        """Analyze the recorded results; the same as :func:`analyze_results`.
+
+        Args:
+            goal: ``"higher"`` if bigger results are better, ``"lower"`` if smaller
+                results are better, or a number if results close to it are best.
+            noticeable_difference: The smallest difference you would care about
+                (optional), in the units of your results.
+
+        Example:
+            >>> plan = plan_comparison(["tea", "coffee"], times=3, seed=1)
+            >>> plan.record([6, 7, 9, 6, 9, 8]).analyze().confidence in ("clear", "likely", "unsure")
+            True
+        """
+        from .analysis import analyze_results
+
+        return analyze_results(self, goal, noticeable_difference)
 
     def __str__(self) -> str:
         sheet = self.run_sheet.astype(object).where(self.run_sheet.notna(), "")

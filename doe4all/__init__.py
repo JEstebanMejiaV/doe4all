@@ -92,6 +92,8 @@ from doe4all.optimal import (
 from doe4all.personal import (
     Plan,
     Suggestion,
+    Verdict,
+    analyze_results,
     how_many_trials,
     load_plan,
     plan_before_after,
@@ -249,4 +251,6 @@ __all__ = [
     "plan_before_after",
     "how_many_trials",
     "load_plan",
+    "analyze_results",
+    "Verdict",
 ]

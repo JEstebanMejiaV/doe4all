@@ -2,8 +2,7 @@
 
 ``doe4all.personal`` lets you plan a small experiment, record what happened and
 get an answer without statistical vocabulary. A complete example, comparing two
-ways of making coffee (the planning and analysis functions arrive in later
-releases of this module)::
+ways of making coffee::
 
     import doe4all.personal as me
 
@@ -18,6 +17,7 @@ releases of this module)::
 
 from __future__ import annotations
 
+from doe4all.personal.analysis import Verdict, analyze_results
 from doe4all.personal.plans import (
     Plan,
     load_plan,
@@ -27,10 +27,11 @@ from doe4all.personal.plans import (
 )
 from doe4all.personal.sizing import Suggestion, how_many_trials
 
-# Later tasks add: analyze_results, Verdict (here and in doe4all/__init__.py).
 __all__ = [
     "Plan",
     "Suggestion",
+    "Verdict",
+    "analyze_results",
     "how_many_trials",
     "load_plan",
     "plan_before_after",
