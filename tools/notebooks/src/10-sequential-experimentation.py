@@ -7,7 +7,6 @@
 # | **Question** | Which of seven tool settings drive the etch rate, and where is the best operating point? |
 # | **Methods** | Resolution III screening, fold-over, stepwise model search, response surface from an existing design, optimal augmentation |
 # | **Library functions** | `fractional_factorial`, `alias_structure`, `foldover`, `select_model`, `add_axial_points`, `augment_d_optimal`, `design_criteria`, `fds_curve`, `rsm_fit` |
-# | **Runs in** | about 10 seconds |
 #
 # ## Background
 #

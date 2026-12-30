@@ -7,7 +7,6 @@
 # | **Question** | Which wheat variety yields most? Do irrigation and fertilizer work together? |
 # | **Methods** | Power analysis, randomized complete block design, Latin square, split-plot design, ANOVA with blocks, mixed model |
 # | **Library functions** | `sample_size_anova`, `randomized_block`, `latin_square`, `split_plot`, `anova`, `effect_sizes`, `fit`, `conf_int`, `adjust_pvalues`, `mixed_model` |
-# | **Runs in** | about 5 seconds |
 #
 # ## Background
 #

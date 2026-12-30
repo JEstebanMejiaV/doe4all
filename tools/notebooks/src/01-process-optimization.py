@@ -7,7 +7,6 @@
 # | **Question** | Which settings maximize the yield of a reaction while keeping an impurity low? |
 # | **Methods** | Fractional factorial screening, Lenth's method, curvature test, central composite design, response surface model, desirability, confirmation runs |
 # | **Library functions** | `fractional_factorial`, `factorial_effects`, `lenth`, `curvature_test`, `central_composite`, `rsm_fit`, `desirability`, `predict_interval` |
-# | **Runs in** | about 10 seconds |
 #
 # ## Background
 #

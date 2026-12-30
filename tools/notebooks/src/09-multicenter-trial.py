@@ -7,7 +7,6 @@
 # | **Question** | Do two drugs lower systolic blood pressure more than the control, once baseline and clinic are accounted for? |
 # | **Methods** | Sample size, unadjusted ANOVA, ANCOVA, test of equal slopes, adjusted means, mixed model with clinic as random effect |
 # | **Library functions** | `sample_size_anova`, `anova`, `ancova`, `homogeneity_of_slopes`, `adjusted_means`, `mixed_model` |
-# | **Runs in** | about 5 seconds |
 #
 # ## Background
 #

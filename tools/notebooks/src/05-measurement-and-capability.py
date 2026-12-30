@@ -7,7 +7,6 @@
 # | **Question** | Is a caliper good enough to measure a shaft? Given that, does the process meet its tolerance? |
 # | **Methods** | Gauge R&R (crossed ANOVA), distinct categories, capability indices, individuals chart |
 # | **Library functions** | `gauge_rr`, `capability`, `plots.interaction_plot` |
-# | **Runs in** | about 5 seconds |
 #
 # ## Background
 #

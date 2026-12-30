@@ -7,7 +7,6 @@
 # | **Question** | Did a nurse follow-up program reduce 30-day readmissions? Did a price cut raise sales? |
 # | **Methods** | Propensity scores, covariate balance, overlap, IPW, stratification, matching, AIPW, bootstrap intervals, difference-in-differences |
 # | **Library functions** | `propensity_scores`, `balance_table`, `ate_ipw`, `ate_stratified`, `ate_aipw`, `match_nearest`, `bootstrap_ci`, `diff_in_diff` |
-# | **Runs in** | about 20 seconds |
 #
 # ## Background
 #

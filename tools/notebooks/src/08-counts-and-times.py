@@ -7,7 +7,6 @@
 # | **Question** | What drives defects per shift? How long do repairs take, and what shortens them? |
 # | **Methods** | Poisson regression with exposure, overdispersion check, quasi-Poisson, deviance test, gamma regression with log link |
 # | **Library functions** | `glm`, `glm_residuals`, `compare_glm`, `predict_glm` |
-# | **Runs in** | about 5 seconds |
 #
 # ## Background
 #

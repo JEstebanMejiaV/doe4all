@@ -7,7 +7,6 @@
 # | **Question** | Which blend of oil, emulsifier and water gives a target viscosity and the best stability? |
 # | **Methods** | Mixture design with component limits (pseudo-components), Scheffé models, multi-response search |
 # | **Library functions** | `simplex_lattice`, `simplex_centroid`, `from_pseudo`, `mixture_fit`, `predict_mixture`, `mixture_optimum` |
-# | **Runs in** | about 5 seconds |
 #
 # ## Background
 #

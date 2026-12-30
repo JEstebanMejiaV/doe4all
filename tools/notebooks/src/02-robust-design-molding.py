@@ -7,7 +7,6 @@
 # | **Question** | Which machine settings make the part size stay on target even when humidity and the resin lot change? |
 # | **Methods** | Taguchi L9 inner array, crossed noise array, signal-to-noise ratios, two-step optimization, confirmation run |
 # | **Library functions** | `taguchi`, `full_factorial`, `crossed_array`, `signal_to_noise`, `taguchi_analysis` |
-# | **Runs in** | about 5 seconds |
 #
 # ## Background
 #

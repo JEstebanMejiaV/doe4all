@@ -7,7 +7,6 @@
 # | **Question** | Which warm-up gives more push-ups? Do longer rests or music help my squats? Did eight weeks of training raise my friends' bench press? |
 # | **Methods** | Randomized comparison, two-setting combination experiment, before-and-after measurement, all through the plain-language `doe4all.personal` module |
 # | **Library functions** | `how_many_trials`, `plan_comparison`, `plan_combinations`, `plan_before_after`, `Plan.record`, `Plan.save`, `load_plan`, `Plan.analyze`, `Verdict.chart` |
-# | **Runs in** | about 5 seconds |
 #
 # ## Background
 #

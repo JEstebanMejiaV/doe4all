@@ -7,7 +7,6 @@
 # | **Question** | Do two new checkout pages convert better than the current one, and for whom? |
 # | **Methods** | Power by simulation, binomial GLM, multiple-comparison correction, interaction (heterogeneous effect) test, sequential-peeking demonstration |
 # | **Library functions** | `simulate_power`, `glm`, `adjust_pvalues`, `compare_glm` |
-# | **Runs in** | about 15 seconds |
 #
 # ## Background
 #
