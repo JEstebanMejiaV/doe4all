@@ -124,3 +124,10 @@ def test_result_types():
     assert isinstance(d.rsm_fit(df, "y", ["x1", "x2"]), d.RSMResult)
     assert isinstance(d.lenth(pd.Series(np.arange(1.0, 8.0))), d.LenthResult)
     assert d.Target("max", 0, 1).weight == 1.0
+
+
+def test_new_result_types():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({"x": rng.normal(size=40)})
+    df["y"] = rng.poisson(np.exp(0.3 * df["x"])).astype(float)
+    assert isinstance(d.glm(df, "y", "x", family="poisson"), d.GLMResult)
