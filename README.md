@@ -174,6 +174,14 @@ plots.contour_plot(rsm.fit, "x1", "x2")
 - `anova` defaults to sequential (Type I) sums of squares. For unbalanced data pass `typ=2` or `typ=3`. Types 2 and 3 do not support `whole_plot`; use `mixed_model` instead.
 - `mixed_model` handles independent random intercepts, uses a dense covariance matrix (up to a few thousand rows) and reports normal-approximation p-values for fixed effects.
 
+## Case studies
+
+Ten worked, realistic Jupyter notebooks in `docs/notebooks/` (process optimization, robust
+design, field trials, formulation, gauge R&R and capability, A/B testing, observational
+studies, counts and times, a multicenter trial and staged experimentation). Each one has
+background, the code, the stored output of every step and the plots, so you can read it
+on GitHub without running anything. They are rebuilt with `python tools/notebooks/build.py`.
+
 ## Printing results
 
 Result objects print as readable tables, and `summary()` formats any table:

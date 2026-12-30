@@ -219,3 +219,16 @@ def test_inverse_link_error_suggests_log():
     df = _data("gamma", 200)  # log-link data: the inverse link has no valid fit
     with pytest.raises(ValueError, match="link='log'"):
         d.glm(df, "y", "x1 + x2", family="gamma")
+
+
+def test_compare_glm_uses_f_test_when_dispersion_is_estimated():
+    df = _data("poisson", 5, n=300)
+    full = d.glm(df, "y", "x1 + x2", family="poisson", estimate_dispersion=True)
+    red = d.glm(df, "y", "x1", family="poisson", estimate_dispersion=True)
+    tab = d.compare_glm(red, full)
+    assert "F" in tab.columns and "chi2" not in tab.columns
+    assert tab.loc["full", "F"] == pytest.approx(
+        (red.deviance - full.deviance) / full.dispersion
+    )
+    fixed = d.glm(df, "y", "x1 + x2", family="poisson")
+    assert full.dispersion_estimated and not fixed.dispersion_estimated

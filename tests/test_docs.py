@@ -13,7 +13,7 @@ import pytest
 matplotlib.use("Agg")
 
 DOCS = pathlib.Path(__file__).resolve().parent.parent / "docs"
-PAGES = sorted(p for p in DOCS.glob("*.md"))
+PAGES = sorted(DOCS.glob("*.md"))
 FENCE = re.compile(r"^```python[^\n]*\n(.*?)^```", re.S | re.M)
 
 
@@ -27,7 +27,7 @@ def test_docs_exist():
     assert {"index.md", "design.md", "analysis.md", "power.md"} <= names
 
 
-@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.relative_to(DOCS).as_posix())
 def test_python_blocks_run(page, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)  # pages may write files such as images
     namespace = {"__name__": "__docs__"}
@@ -53,5 +53,8 @@ def test_api_pages_reference_real_modules():
         for mod in re.findall(r"^::: ([\w.]+)", page.read_text(encoding="utf-8"), re.M):
             parts = mod.split(".")
             obj = importlib.import_module(parts[0])
-            for p in parts[1:]:
-                obj = getattr(obj, p)
+            for i, p in enumerate(parts[1:], start=1):
+                try:  # a submodule must be imported before it can be an attribute
+                    obj = importlib.import_module(".".join(parts[: i + 1]))
+                except ModuleNotFoundError:
+                    obj = getattr(obj, p)  # a function such as doe4all.summary

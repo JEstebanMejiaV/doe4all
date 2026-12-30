@@ -213,3 +213,37 @@ def test_start_terms_and_errors():
     sat["y"] = [1.0, 2.0, 3.0, 5.0]
     with pytest.raises(ValueError, match="degrees of freedom"):
         d.select_model(sat, "y", ["A", "B"], criterion="pvalue")
+
+
+def _foldover_data(seed=0):
+    base = d.fractional_factorial("a b c d=ab e=ac f=bc g=abc")
+    both = d.foldover(base)
+    both["day"] = both["block"].map({1: -1.0, 2: 1.0})
+    rng = np.random.default_rng(seed)
+    both["y"] = (
+        5 + 3 * both["a"] - 2 * both["b"] + 1.5 * both["a"] * both["b"]
+        + rng.normal(scale=0.5, size=len(both))
+    )  # fmt: skip
+    return both.drop(columns="block")
+
+
+def test_selection_does_not_saturate_a_foldover_design():
+    both = _foldover_data()
+    names = list("abcdefg") + ["day"]
+    for criterion in ("aic", "bic"):
+        res = d.select_model(both, "y", names, direction="forward", criterion=criterion)
+        assert res.fit.df_resid >= 3
+        assert {"a", "b"} <= set(res.terms)
+    tight = d.select_model(
+        both, "y", names, direction="forward", criterion="bic", min_resid_df=1
+    )
+    assert tight.fit.df_resid >= 1
+
+
+def test_selection_rejects_rank_deficient_start_and_bad_floor():
+    both = _foldover_data()
+    names = list("abcdefg") + ["day"]
+    with pytest.raises(ValueError, match="rank deficient"):
+        d.select_model(both, "y", names, max_order=2)  # backward from 36 aliased terms
+    with pytest.raises(ValueError):
+        d.select_model(both, "y", names, direction="forward", min_resid_df=0)

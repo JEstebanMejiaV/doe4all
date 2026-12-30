@@ -19,6 +19,10 @@ markdown_extensions:
 
 plugins:
   - search
+  - mkdocs-jupyter:
+      include: ["*.ipynb"]
+      execute: false
+      include_source: true
   - mkdocstrings:
       handlers:
         python:
@@ -37,6 +41,18 @@ nav:
       - Observational studies: observational.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md
+  - Case studies:
+      - notebooks/index.md
+      - 1. Process optimization: notebooks/01-process-optimization.ipynb
+      - 2. Robust design: notebooks/02-robust-design-molding.ipynb
+      - 3. Field trials: notebooks/03-field-trials.ipynb
+      - 4. Formulation mixture: notebooks/04-formulation-mixture.ipynb
+      - 5. Gauge and capability: notebooks/05-measurement-and-capability.ipynb
+      - 6. A/B testing: notebooks/06-ab-testing.ipynb
+      - 7. Observational study: notebooks/07-observational-study.ipynb
+      - 8. Counts and times: notebooks/08-counts-and-times.ipynb
+      - 9. Multicenter trial: notebooks/09-multicenter-trial.ipynb
+      - 10. Sequential experimentation: notebooks/10-sequential-experimentation.ipynb
   - API reference:
       - api/index.md
       - Design: api/design.md

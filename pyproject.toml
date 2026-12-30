@@ -42,10 +42,11 @@ matplotlib = { version = ">=3.5", optional = true }
 mkdocs = { version = ">=1.5", optional = true }
 mkdocs-material = { version = ">=9.5", optional = true }
 mkdocstrings = { version = ">=0.24", extras = ["python"], optional = true }
+mkdocs-jupyter = { version = ">=0.24", optional = true }
 
 [tool.poetry.extras]
 plots = ["matplotlib"]
-docs = ["mkdocs", "mkdocs-material", "mkdocstrings"]
+docs = ["mkdocs", "mkdocs-material", "mkdocstrings", "mkdocs-jupyter"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=7.0"
@@ -56,6 +57,9 @@ mypy = ">=1.10"
 pytest-xdist = ">=3.0"
 black = ">=26.1"
 isort = ">=5.13"
+nbformat = ">=5.9"
+nbclient = ">=0.9"
+ipykernel = ">=6.0"
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]

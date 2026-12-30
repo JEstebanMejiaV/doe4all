@@ -142,6 +142,7 @@ class GLMResult:
     y: np.ndarray
     weights: np.ndarray
     cov: np.ndarray
+    dispersion_estimated: bool = False
 
     def summary(self, digits: int = 4) -> str:
         """Readable text summary of this result (``str(result)`` is the same)."""
@@ -331,7 +332,7 @@ def glm(
     return GLMResult(
         formula, family, link, coefs, dev, null_dev, df_resid, float(dispersion), ll,
         float(-2 * ll + 2 * k), float(-2 * ll + k * np.log(n)), it, converged,
-        mu, eta, X_df, response, y, w, cov,
+        mu, eta, X_df, response, y, w, cov, dispersion_estimated=bool(estimate),
     )  # fmt: skip
 
 
@@ -392,7 +393,7 @@ def compare_glm(reduced: GLMResult, full: GLMResult) -> pd.DataFrame:
     if d_df <= 0:
         raise ValueError("full must have more parameters than reduced")
     d_dev = reduced.deviance - full.deviance
-    if full.family == "gamma":
+    if full.dispersion_estimated:
         stat = (d_dev / d_df) / full.dispersion
         p = float(stats.f.sf(stat, d_df, full.df_resid))
         name = "F"
