@@ -1,6 +1,8 @@
 # API reference
 
-Every public function is also available at the top level, for example `doe4all.fit`.
+Core public functions are also available at the top level, for example `doe4all.fit`.
+The beginner functions for everyday experiments live under `doe4all.personal` and are
+explained in the [Everyday experiments guide](../personal.md).
 
 | Page | Modules |
 | --- | --- |

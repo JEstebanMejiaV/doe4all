@@ -7,9 +7,12 @@
 # | **Question** | Which settings maximize the yield of a reaction while keeping an impurity low? |
 # | **Methods** | Fractional factorial screening, Lenth's method, curvature test, central composite design, response surface model, desirability, confirmation runs |
 # | **Library functions** | `fractional_factorial`, `factorial_effects`, `lenth`, `curvature_test`, `central_composite`, `rsm_fit`, `desirability`, `predict_interval` |
-# | **Runs in** | about 10 seconds |
 #
-# ## Background
+# ## Question
+#
+# Which settings maximize the yield of a reaction while keeping an impurity low?
+#
+# ## Why it matters
 #
 # A plant makes an intermediate in 4,000-litre batches. Each batch takes half a day,
 # uses expensive catalyst, and ends in a laboratory assay. Yield today is about 78 %,
@@ -29,7 +32,7 @@
 # That is 35 or so batches instead of hundreds, and, more importantly, each decision is
 # supported by data.
 #
-# ### About the data
+# ## Data
 #
 # These numbers are **simulated**, so the notebook runs anywhere and you can check that
 # the analysis recovers what is really in the process. The function `lab` below plays
@@ -89,6 +92,8 @@ def lab(coded, noise=0.8):
 pd.DataFrame(ranges, index=["low (-1)", "high (+1)"]).T
 
 # %% [markdown]
+# ## Experiment
+#
 # ## Stage 1: Screening with a half fraction
 #
 # A full 2⁵ factorial has 32 runs. A **half fraction** (2⁵⁻¹) has 16 and loses very
@@ -362,7 +367,7 @@ print("Observed:", observed.round(1))
 # - **Not randomizing.** Time-related drift (catalyst lots, ambient temperature) will
 #   masquerade as factor effects.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - Screening (16 batches) identified temperature, time and catalyst, and the
 #   temperature-by-time interaction; stirring should be high, pH is irrelevant.
@@ -372,7 +377,7 @@ print("Observed:", observed.round(1))
 #   predicts roughly 81 % yield with impurity near 2.4 %, and three confirmation batches
 #   agree.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Make impurity matter more: change `Target("min", low=2.0, high=4.0)` to
 #    `high=3.0` and see how the recommended settings move.

@@ -156,6 +156,35 @@ site/
 .zed/
 .history/
 *.code-workspace
-.ipynb_checkpoints/
+*.nbconvert.ipynb
+.python_history
 .DS_Store
 Thumbs.db
+Desktop.ini
+
+# Additional local Python, notebook and editor caches
+.ruff_cache/
+.pyright/
+.pytype/
+.jupyter/
+
+# Local secrets, settings and temporary files
+.env.*
+!.env.example
+*.local
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+
+# Local AI assistant tooling
+.ai/
+.amazonq/
+.firebender/
+.kilocode/
+.qodo/
+.tabnine/

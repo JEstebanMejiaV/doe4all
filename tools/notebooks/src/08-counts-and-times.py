@@ -7,9 +7,12 @@
 # | **Question** | What drives defects per shift? How long do repairs take, and what shortens them? |
 # | **Methods** | Poisson regression with exposure, overdispersion check, quasi-Poisson, deviance test, gamma regression with log link |
 # | **Library functions** | `glm`, `glm_residuals`, `compare_glm`, `predict_glm` |
-# | **Runs in** | about 5 seconds |
 #
-# ## Background
+# ## Question
+#
+# What drives defects per shift, and what shortens repair times?
+#
+# ## Why it matters
 #
 # A plant records the number of defects per production shift on three lines, and the
 # maintenance team records how many hours each repair takes. These two kinds of data look
@@ -46,6 +49,12 @@ pd.set_option("display.precision", 3)
 rng = np.random.default_rng(14)
 
 # %% [markdown]
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
+#
 # ## 1. Defect counts per shift
 #
 # Each record is one shift on a line: how many hours it ran (the **exposure**), the line
@@ -331,7 +340,7 @@ cases.round(2)
 #   too small.
 # - **Reading coefficients as additive.** They are log ratios: exponentiate them.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - Night shifts, line L3, the southern supplier and higher speed each raise the defect
 #   rate by roughly 15 % to 40 %; the supplier effect is the largest controllable one.
@@ -339,7 +348,7 @@ cases.round(2)
 # - Mechanical repairs take about 1.8 times as long as electrical ones, and each year of
 #   technician experience shortens repairs by about 3 %.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Remove the `frailty` term in the simulation: does the dispersion fall to about 1?
 # 2. Drop `offset="log_hours"` from the Poisson model and compare the coefficients.

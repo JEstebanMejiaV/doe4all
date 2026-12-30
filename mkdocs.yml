@@ -35,6 +35,7 @@ plugins:
 nav:
   - Home: index.md
   - Guides:
+      - Everyday experiments: personal.md
       - Designing experiments: design.md
       - Analyzing experiments: analysis.md
       - Power and sample size: power.md
@@ -53,6 +54,8 @@ nav:
       - 8. Counts and times: notebooks/08-counts-and-times.ipynb
       - 9. Multicenter trial: notebooks/09-multicenter-trial.ipynb
       - 10. Sequential experimentation: notebooks/10-sequential-experimentation.ipynb
+      - 11. Strength training: notebooks/11-strength-training.ipynb
+      - 12. Personal quickstart: notebooks/12-personal-quickstart.ipynb
   - API reference:
       - api/index.md
       - Design: api/design.md

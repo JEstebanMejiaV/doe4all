@@ -7,9 +7,12 @@
 # | **Question** | Do two drugs lower systolic blood pressure more than the control, once baseline and clinic are accounted for? |
 # | **Methods** | Sample size, unadjusted ANOVA, ANCOVA, test of equal slopes, adjusted means, mixed model with clinic as random effect |
 # | **Library functions** | `sample_size_anova`, `anova`, `ancova`, `homogeneity_of_slopes`, `adjusted_means`, `mixed_model` |
-# | **Runs in** | about 5 seconds |
 #
-# ## Background
+# ## Question
+#
+# Do the drugs lower blood pressure more than the control after accounting for baseline and clinic?
+#
+# ## Why it matters
 #
 # A blood pressure trial compares a **control** and two drugs. 120 patients are recruited
 # in six clinics. Systolic pressure is measured at the start (the **baseline**) and after
@@ -46,6 +49,12 @@ pd.set_option("display.precision", 3)
 rng = np.random.default_rng(99)
 
 # %% [markdown]
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
+#
 # ## 1. Plan the size
 #
 # Say the three arms differ in mean change by about 4 mmHg (standard deviation of the arm
@@ -286,7 +295,7 @@ pd.DataFrame({"effect": effects["estimate"], "low": low, "high": high}).round(1)
 # - **Ignoring clustering.** Patients in the same clinic are not independent.
 # - **Choosing the analysis after seeing the results.** Pre-specify the model.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - The analysis is a mixed model for the change in systolic pressure with baseline as
 #   covariate and clinic as a random effect (slopes were equal across arms, p about 0.65).
@@ -294,7 +303,7 @@ pd.DataFrame({"effect": effects["estimate"], "low": low, "high": high}).round(1)
 #   mmHg, adjusted for baseline and clinic.
 # - Clinic-to-clinic variation is small (about 8 % of total variance) but not zero.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Make drug B work only for high baselines by adding `- 0.2 * (baseline - 152)` to its
 #    effect, then rerun `homogeneity_of_slopes`.
