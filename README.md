@@ -5,8 +5,8 @@ Python package for the design and analysis of experiments and observational stud
 ## Install
 
 ```bash
-pip install .            # numpy, pandas, scipy
-pip install ".[plots]"   # adds matplotlib for doe4all.plots
+pip install doe4all            # numpy, pandas, scipy
+pip install "doe4all[plots]"   # adds matplotlib for doe4all.plots
 ```
 
 Python 3.10 or later.
