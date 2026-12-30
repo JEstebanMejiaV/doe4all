@@ -22,6 +22,9 @@ Property tests use [Hypothesis](https://hypothesis.readthedocs.io). The `dev`
 profile (default) runs 25 examples per property and the `ci` profile 100. Tests
 marked `@pytest.mark.slow` are skipped unless `--runslow` or `RUN_SLOW` is set.
 
+Pull requests use a fast compatibility matrix. The full Python, Windows and macOS matrix
+runs on `main`, weekly and by manual dispatch.
+
 The Python examples in this documentation are run by `tests/test_docs.py`. Add
 `text` instead of `python` to a code fence to show code that must not run.
 

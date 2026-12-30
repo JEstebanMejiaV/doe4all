@@ -151,10 +151,10 @@ mypy
 mkdocs build --strict
 ```
 
-CI runs black, isort, mypy, repository-hygiene checks and the full test suite on Python
-3.10–3.15 on Ubuntu, plus Python 3.12 on Windows. The macOS test runs when changes reach
-`main`, weekly or by manual dispatch. The documentation workflow builds the site with
-`mkdocs build --strict`.
+CI runs lint, types, documentation and a fast compatibility matrix on pull requests:
+Python 3.10, 3.12 and 3.15 on Ubuntu plus Python 3.12 on Windows. The full Python
+3.10–3.15 matrix and macOS run on `main`, weekly and by manual dispatch. Repository
+hygiene is checked in both workflows.
 
 ## License
 
