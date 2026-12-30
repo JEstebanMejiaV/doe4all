@@ -445,51 +445,16 @@ def d_optimal(
     seed: int | None = None,
     n_starts: int = 10,
 ) -> DOptimalResult:
-    """D-optimal design chosen from ``candidates`` with a Fedorov exchange."""
-    check_dataframe("candidates", candidates)
-    check_int("n_runs", n_runs, 1)
-    check_int("n_starts", n_starts, 1)
-    Xc = build_model_matrix(candidates, formula)[0].to_numpy(float)
-    N, p = Xc.shape
-    if n_runs < p:
-        raise ValueError(
-            f"n_runs ({n_runs}) must be >= number of model parameters ({p})"
-        )
-    rng = _rng(seed)
+    """D-optimal design chosen from ``candidates`` with a vectorized exchange.
 
-    def logdet(idx):
-        s, ld = np.linalg.slogdet(Xc[idx].T @ Xc[idx])
-        return ld if s > 0 else -np.inf
+    See :func:`doe4all.optimal.optimal_design` for the A, I and G criteria.
+    """
+    from doe4all.optimal import optimal_design
 
-    best_idx, best_ld = None, -np.inf
-    for _ in range(n_starts):
-        idx = None
-        for _try in range(200):
-            cand = rng.choice(N, size=n_runs, replace=n_runs > N)
-            if np.isfinite(logdet(cand)):
-                idx = cand
-                break
-        if idx is None:
-            continue
-        cur = logdet(idx)
-        improved = True
-        while improved:
-            improved = False
-            for pos in range(n_runs):
-                for c in range(N):
-                    if c == idx[pos]:
-                        continue
-                    trial = idx.copy()
-                    trial[pos] = c
-                    ld = logdet(trial)
-                    if ld > cur + 1e-10:
-                        idx, cur, improved = trial, ld, True
-        if cur > best_ld:
-            best_idx, best_ld = idx.copy(), cur
-    if best_idx is None:
-        raise ValueError("could not find a non-singular design from the candidates")
-    design = candidates.iloc[best_idx].reset_index(drop=True)
-    return DOptimalResult(design, _d_efficiency(Xc[best_idx]), float(best_ld))
+    res = optimal_design(
+        candidates, formula, n_runs, criterion="D", seed=seed, n_starts=n_starts
+    )
+    return DOptimalResult(res.design, res.d_efficiency, res.log_det)
 
 
 # --------------------------------------------------------------------------

@@ -134,3 +134,5 @@ def test_new_result_types():
     fac = d.full_factorial({"A": [-1, 1], "B": [-1, 1]}, replicates=3)
     fac["y"] = 1.0 + fac["A"] + rng.normal(size=len(fac))
     assert isinstance(d.select_model(fac, "y", ["A", "B"]), d.SelectionResult)
+    cand = d.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
+    assert isinstance(d.optimal_design(cand, "a + b", 4, seed=0), d.OptimalDesignResult)
