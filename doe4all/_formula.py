@@ -76,7 +76,7 @@ def term_name(term: tuple[str, ...]) -> str:
 
 
 def _factor_columns(
-    data: pd.DataFrame, token: str, categorical: set[str]
+    data: pd.DataFrame, token: str, categorical: set[str], coding: str = "treatment"
 ) -> list[tuple[str, np.ndarray]]:
     m = _I_RE.match(token)
     if m:
@@ -89,12 +89,21 @@ def _factor_columns(
     col = data[token]
     if token in categorical or not pd.api.types.is_numeric_dtype(col):
         levels = sorted(col.dropna().unique(), key=lambda v: str(v))
+        if coding == "sum":
+            last = (col == levels[-1]).to_numpy(float)
+            return [
+                (f"{token}[{lv}]", (col == lv).to_numpy(float) - last)
+                for lv in levels[:-1]
+            ]
         return [(f"{token}[{lv}]", (col == lv).to_numpy(float)) for lv in levels[1:]]
     return [(token, col.to_numpy(float))]
 
 
 def build_model_matrix(
-    data: pd.DataFrame, formula: str, categorical: Iterable[str] = ()
+    data: pd.DataFrame,
+    formula: str,
+    categorical: Iterable[str] = (),
+    coding: str = "treatment",
 ) -> tuple[pd.DataFrame, list[str]]:
     """Build the model matrix. Returns (X, term_of_column)."""
     terms, intercept = parse_formula(formula)
@@ -105,7 +114,7 @@ def build_model_matrix(
         cols["Intercept"] = np.ones(len(data))
         owner.append("Intercept")
     for term in terms:
-        parts = [_factor_columns(data, tok, cat) for tok in term]
+        parts = [_factor_columns(data, tok, cat, coding) for tok in term]
         for combo in itertools.product(*parts):
             name = ":".join(n for n, _ in combo)
             vec = np.prod([v for _, v in combo], axis=0)

@@ -8,15 +8,18 @@ from doe4all.analysis import (
     anova,
     anova_oneway,
     check_assumptions,
+    conf_int,
     curvature_test,
     desirability,
     diagnostics,
     dunnett,
+    effect_sizes,
     factorial_effects,
     fit,
     lack_of_fit,
     lenth,
     predict,
+    predict_interval,
     rsm_fit,
     steepest_path,
     tukey,
@@ -71,7 +74,6 @@ __version__ = "0.1.0"
 
 __all__ = [
     "__version__",
-    # design
     "DOptimalResult",
     "DesignReport",
     "alias_structure",
@@ -97,7 +99,6 @@ __all__ = [
     "simplex_lattice",
     "split_plot",
     "taguchi",
-    # analysis
     "FitResult",
     "LenthResult",
     "RSMResult",
@@ -117,13 +118,11 @@ __all__ = [
     "rsm_fit",
     "steepest_path",
     "tukey",
-    # power
     "power_anova",
     "power_factorial",
     "power_ttest",
     "sample_size_anova",
     "sample_size_ttest",
-    # observational
     "ate_aipw",
     "ate_ipw",
     "ate_stratified",
@@ -133,4 +132,7 @@ __all__ = [
     "match_nearest",
     "propensity_scores",
     "standardized_mean_difference",
+    "conf_int",
+    "effect_sizes",
+    "predict_interval",
 ]
