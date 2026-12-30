@@ -11,6 +11,13 @@ The full `doe4all` package is still available for larger or more technical studi
 - Which of a few two-choice settings changes the result?
 - Did something change between before and after?
 
+## Try it interactively
+
+Open the [personal quickstart notebook](notebooks/12-personal-quickstart.ipynb) or
+[launch it in Google Colab](https://colab.research.google.com/github/JEstebanMejiaV/doe4all/blob/main/docs/notebooks/12-personal-quickstart.ipynb).
+Edit one data cell, run the next cell and read the answer. Colab can install the package
+inside its temporary session, so nothing needs to be installed on your computer.
+
 ## Question
 
 Suppose you want to know whether coffee or tea helps you finish more pages in an hour.
@@ -127,6 +134,25 @@ Each comparison returns text containing:
 `unsure` does not mean that the options are equal. It means that the collected results
 are not enough to separate the difference from ordinary variation. Collect more results
 before making a change.
+
+<details>
+<summary>For curious readers</summary>
+
+The simple functions use standard checks behind the scenes, but they deliberately do not
+print them in the main answer. Numeric comparisons use a difference of averages and an
+uncertainty interval. Yes/no comparisons use the shares of yes answers. Before-and-after
+comparisons use the change within each person or thing. The confidence word combines the
+amount of data and the size of the observed variation.
+
+An interval is a range of values that are compatible with the collected observations. A
+p-value is another way to describe how surprising the observed gap would be if there were
+no real difference. Neither one tells you whether a change is useful in real life, which
+is why the simple answer also reports the size of the difference.
+
+The public functions return only the plain-language answer. If you need full tables,
+intervals or methods for a formal report, use the main `doe4all` modules instead.
+
+</details>
 
 ## What to do next
 

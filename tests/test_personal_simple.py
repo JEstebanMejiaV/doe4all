@@ -29,6 +29,10 @@ def test_compare_options_accepts_the_beginner_example() -> None:
     assert "coffee" in answer
     assert "1.5" in answer
     assert "Confidence:" in answer
+    assert not any(
+        word in answer.lower()
+        for word in ("p-value", "interval", "welch", "fisher", "t-test")
+    )
     _assert_plain(answer)
 
 

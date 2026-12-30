@@ -26,7 +26,7 @@ print(compare_options({
 ```
 
 Use `compare_before_after` for two measurements of the same subjects and
-`compare_settings` for two-choice settings. See the [everyday experiments guide](https://jestebanmejiav.github.io/doe4all/guides/everyday-experiments/) for the complete beginner workflow. The full `doe4all` API remains available for larger or more technical studies.
+`compare_settings` for two-choice settings. See the [everyday experiments guide](https://jestebanmejiav.github.io/doe4all/personal/) for the complete beginner workflow. The full `doe4all` API remains available for larger or more technical studies.
 
 ## Modules
 
@@ -193,10 +193,10 @@ plots.contour_plot(rsm.fit, "x1", "x2")
 
 ## Case studies
 
-Eleven worked, realistic Jupyter notebooks in `docs/notebooks/` (process optimization, robust
+Twelve worked, realistic Jupyter notebooks in `docs/notebooks/` (process optimization, robust
 design, field trials, formulation, gauge R&R and capability, A/B testing, observational
-studies, counts and times, a multicenter trial, staged experimentation, and everyday
-strength training experiments with `doe4all.personal`). Each one has
+studies, counts and times, a multicenter trial, staged experimentation, strength training,
+and a personal quickstart). Each one has
 background, the code, the stored output of every step and the plots, so you can read it
 on GitHub without running anything. They are rebuilt with `python tools/notebooks/build.py`.
 

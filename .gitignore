@@ -182,6 +182,7 @@ Desktop.ini
 *~
 
 # Local AI assistant tooling
+.ai/
 .amazonq/
 .firebender/
 .kilocode/

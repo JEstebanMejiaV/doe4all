@@ -28,8 +28,9 @@ The Python examples in this documentation are run by `tests/test_docs.py`. Add
 ## Style and types
 
 ```bash
-black doe4all tests
-isort --profile black doe4all tests
+python tools/check_repository_hygiene.py
+black doe4all tests tools/check_repository_hygiene.py
+isort --profile black doe4all tests tools/check_repository_hygiene.py
 mypy
 ```
 
