@@ -64,9 +64,9 @@ def parse_formula(formula: str) -> tuple[list[tuple[str, ...]], bool]:
                     if combo not in terms:
                         terms.append(combo)
         else:
-            parts = tuple(_check_factor(p) for p in tok.split(":"))
-            if parts not in terms:
-                terms.append(parts)
+            single = tuple(_check_factor(p) for p in tok.split(":"))
+            if single not in terms:
+                terms.append(single)
     terms.sort(key=len)
     return terms, intercept
 

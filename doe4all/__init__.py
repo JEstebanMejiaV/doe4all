@@ -1,5 +1,6 @@
 """doe4all: design and analysis of experiments and observational studies."""
 
+from doe4all._format import summary
 from doe4all.analysis import (
     FitResult,
     LenthResult,
@@ -23,6 +24,13 @@ from doe4all.analysis import (
     rsm_fit,
     steepest_path,
     tukey,
+)
+from doe4all.ancova import adjusted_means, ancova, homogeneity_of_slopes
+from doe4all.augment import (
+    add_axial_points,
+    add_center_points,
+    augment_d_optimal,
+    foldover,
 )
 from doe4all.design import (
     DesignReport,
@@ -51,6 +59,18 @@ from doe4all.design import (
     split_plot,
     taguchi,
 )
+from doe4all.glm import GLMResult, compare_glm, glm, glm_residuals, predict_glm
+from doe4all.mixed import MixedResult, mixed_model
+from doe4all.mixture import (
+    MixtureFit,
+    from_pseudo,
+    mixture_fit,
+    mixture_optimum,
+    predict_mixture,
+    to_pseudo,
+)
+from doe4all.msa import CapabilityResult, GaugeRRResult, capability, gauge_rr
+from doe4all.nonparametric import friedman, kruskal, permutation_anova, welch_anova
 from doe4all.observational import (
     ate_aipw,
     ate_ipw,
@@ -62,12 +82,35 @@ from doe4all.observational import (
     propensity_scores,
     standardized_mean_difference,
 )
+from doe4all.optimal import (
+    OptimalDesignResult,
+    design_criteria,
+    fds_curve,
+    optimal_design,
+    prediction_variance,
+)
+from doe4all.posthoc import adjust_pvalues, games_howell, pairwise_tests, scheffe
 from doe4all.power import (
     power_anova,
     power_factorial,
     power_ttest,
     sample_size_anova,
     sample_size_ttest,
+)
+from doe4all.robust import (
+    TaguchiResult,
+    crossed_array,
+    signal_to_noise,
+    taguchi_analysis,
+)
+from doe4all.selection import SelectionResult, aic, bic, loglik, select_model
+from doe4all.simulation import PowerResult, power_design, simulate_power
+from doe4all.transform import (
+    TransformResult,
+    box_cox,
+    inverse_box_cox,
+    inverse_yeo_johnson,
+    yeo_johnson,
 )
 
 __version__ = "0.1.0"
@@ -132,7 +175,62 @@ __all__ = [
     "match_nearest",
     "propensity_scores",
     "standardized_mean_difference",
+    "MixedResult",
+    "TransformResult",
+    "adjust_pvalues",
+    "box_cox",
     "conf_int",
     "effect_sizes",
+    "friedman",
+    "games_howell",
+    "inverse_box_cox",
+    "inverse_yeo_johnson",
+    "kruskal",
+    "mixed_model",
+    "pairwise_tests",
+    "permutation_anova",
     "predict_interval",
+    "scheffe",
+    "welch_anova",
+    "yeo_johnson",
+    "GLMResult",
+    "glm",
+    "predict_glm",
+    "glm_residuals",
+    "compare_glm",
+    "ancova",
+    "adjusted_means",
+    "homogeneity_of_slopes",
+    "SelectionResult",
+    "aic",
+    "bic",
+    "loglik",
+    "select_model",
+    "OptimalDesignResult",
+    "optimal_design",
+    "prediction_variance",
+    "fds_curve",
+    "design_criteria",
+    "foldover",
+    "add_center_points",
+    "add_axial_points",
+    "augment_d_optimal",
+    "TaguchiResult",
+    "signal_to_noise",
+    "crossed_array",
+    "taguchi_analysis",
+    "MixtureFit",
+    "mixture_fit",
+    "predict_mixture",
+    "mixture_optimum",
+    "to_pseudo",
+    "from_pseudo",
+    "GaugeRRResult",
+    "CapabilityResult",
+    "gauge_rr",
+    "capability",
+    "PowerResult",
+    "simulate_power",
+    "power_design",
+    "summary",
 ]

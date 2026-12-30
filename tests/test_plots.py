@@ -77,3 +77,18 @@ def test_import_error_without_matplotlib(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", fake)
     with pytest.raises(ImportError, match="doe4all\\[plots\\]"):
         plots.normal_plot(pd.Series([1.0, 2.0, 3.0]))
+
+
+def test_pareto_and_fds_plots():
+    eff = d.factorial_effects(
+        d.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1]}), np.arange(8.0)
+    )["effect"]
+    ax = plots.pareto_plot(eff, margin=1.0)
+    assert len(ax.patches) == len(eff)
+    heights = [p.get_height() for p in ax.patches]
+    assert heights == sorted(heights, reverse=True)
+    design = d.central_composite(2, center=3)
+    curve = d.fds_curve(design, "x1 + x2", n_samples=200, seed=0)
+    assert len(plots.fds_plot(curve).lines) == 1
+    two = plots.fds_plot({"a": curve, "b": curve})
+    assert len(two.lines) == 2

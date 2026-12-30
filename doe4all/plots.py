@@ -137,3 +137,37 @@ def balance_plot(before: pd.DataFrame, after: pd.DataFrame, ax=None):
     ax.set_xlabel("|SMD|")
     ax.legend()
     return ax
+
+
+def pareto_plot(effects, margin=None, ax=None):
+    """Pareto chart of absolute effects, largest first.
+
+    ``margin`` draws a reference line, for example the margin of error from
+    :func:`doe4all.lenth`.
+    """
+    ax = _axes(ax)
+    e = _effect_series(effects).abs().sort_values(ascending=False)
+    ax.bar([str(i) for i in e.index], e.to_numpy())
+    if margin is not None:
+        ax.axhline(float(margin), color="red", linestyle="--", label="margin")
+        ax.legend()
+    ax.set_ylabel("|Effect|")
+    ax.set_title("Pareto chart of effects")
+    ax.tick_params(axis="x", labelrotation=45)
+    return ax
+
+
+def fds_plot(curves, ax=None):
+    """Fraction of design space plot.
+
+    ``curves`` is the output of :func:`doe4all.fds_curve` or a mapping from a
+    label to such a DataFrame, to compare several designs.
+    """
+    ax = _axes(ax)
+    items = {"design": curves} if isinstance(curves, pd.DataFrame) else curves
+    for label, cv in items.items():
+        ax.plot(cv["fraction"], cv["spv"], label=str(label))
+    ax.set_xlabel("Fraction of design space")
+    ax.set_ylabel("Scaled prediction variance")
+    ax.legend()
+    return ax

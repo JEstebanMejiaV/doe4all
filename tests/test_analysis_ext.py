@@ -168,3 +168,331 @@ def test_interval_errors():
         d.predict_interval(d.fit(df3, "y", "x"), df3, kind="bad")
     with pytest.raises(ValueError):
         d.conf_int(d.fit(df3, "y", "x"), level=1.5)
+
+
+# ------------------------------------------------------------- transformations
+
+
+@given(
+    st.lists(st.floats(0.01, 1000), min_size=5, max_size=40),
+    lambdas,
+)
+def test_box_cox_round_trip(vals, lam):
+    y = np.array(vals)
+    res = d.box_cox(y, lmbda=lam)
+    assert res.lmbda == lam and res.ci is None
+    assert np.allclose(d.inverse_box_cox(res.values, lam), y, rtol=1e-6)
+
+
+def test_box_cox_estimates_log_for_lognormal():
+    y = np.exp(np.random.default_rng(0).normal(size=400))
+    res = d.box_cox(y)
+    lo, hi = res.ci
+    assert lo <= res.lmbda <= hi
+    assert lo < 0 < hi
+    assert abs(res.lmbda) < 0.2
+
+
+@given(
+    st.lists(st.floats(-10, 10), min_size=5, max_size=40),
+    st.one_of(
+        st.just(0.0), st.just(2.0), st.floats(-1.5, 3).filter(lambda x: abs(x) >= 1e-3)
+    ),
+)
+def test_yeo_johnson_round_trip(vals, lam):
+    y = np.array(vals)
+    res = d.yeo_johnson(y, lmbda=lam)
+    assert np.allclose(d.inverse_yeo_johnson(res.values, lam), y, atol=1e-6)
+
+
+def test_yeo_johnson_estimate_and_interval():
+    rng = np.random.default_rng(1)
+    y = np.exp(rng.normal(size=300)) - 1.0  # skewed, with negative values
+    res = d.yeo_johnson(y)
+    lo, hi = res.ci
+    assert lo <= res.lmbda <= hi
+    assert res.values.shape == y.shape
+
+
+def test_transform_errors():
+    with pytest.raises(ValueError):
+        d.box_cox([1.0, 2.0, -1.0, 4.0])
+    with pytest.raises(ValueError):
+        d.box_cox([1.0, 2.0])
+    with pytest.raises(ValueError):
+        d.yeo_johnson([1.0, np.nan, 3.0, 4.0])
+    assert isinstance(d.box_cox([1.0, 2.0, 3.0, 4.0]), d.TransformResult)
+
+
+# ----------------------------------------------------------- multiple testing
+
+p_lists = st.lists(st.floats(0, 1), min_size=1, max_size=30)
+
+
+@given(p_lists)
+def test_adjusted_p_basic_properties(ps):
+    p = np.array(ps)
+    for m in d.posthoc.METHODS:
+        adj = d.adjust_pvalues(p, m)
+        assert (adj >= p - 1e-12).all() and (adj <= 1).all()
+        order = np.argsort(p, kind="stable")
+        assert (np.diff(adj[order]) >= -1e-12).all()
+
+
+@given(p_lists)
+def test_adjustment_method_ordering(ps):
+    p = np.array(ps)
+    a = {m: d.adjust_pvalues(p, m) for m in ("bh", "hochberg", "holm", "bonferroni")}
+    assert (a["bh"] <= a["hochberg"] + 1e-12).all()
+    assert (a["hochberg"] <= a["holm"] + 1e-12).all()
+    assert (a["holm"] <= a["bonferroni"] + 1e-12).all()
+
+
+@given(st.lists(st.floats(0, 1), min_size=2, max_size=30))
+def test_fdr_matches_scipy(ps):
+    p = np.array(ps)
+    assert np.allclose(
+        d.adjust_pvalues(p, "bh"), stats.false_discovery_control(p, method="bh")
+    )
+    assert np.allclose(
+        d.adjust_pvalues(p, "by"), stats.false_discovery_control(p, method="by")
+    )
+
+
+def test_holm_known_example():
+    got = d.adjust_pvalues([0.01, 0.04, 0.03, 0.005], "holm")
+    assert np.allclose(got, [0.03, 0.06, 0.06, 0.02])
+
+
+@pytest.mark.parametrize(
+    "bad,method", [([0.1, 1.5], "holm"), ([np.nan], "holm"), ([0.1], "nope")]
+)
+def test_adjust_errors(bad, method):
+    with pytest.raises(ValueError):
+        d.adjust_pvalues(bad, method)
+
+
+def _two_groups(seed, n1=8, n2=11, sd2=3.0):
+    rng = np.random.default_rng(seed)
+    return pd.DataFrame(
+        {
+            "g": ["a"] * n1 + ["b"] * n2,
+            "y": np.r_[rng.normal(0, 1, n1), rng.normal(0.5, sd2, n2)],
+        }
+    )
+
+
+@settings(max_examples=30)
+@given(st.integers(0, 10_000))
+def test_two_group_posthoc_reduce_to_t_tests(seed):
+    df = _two_groups(seed)
+    a, b = (g["y"].to_numpy() for _, g in df.groupby("g"))
+    welch = stats.ttest_ind(a, b, equal_var=False)
+    pooled = stats.ttest_ind(a, b, equal_var=True)
+    assert d.games_howell(df, "y", "g")["p_value"][0] == pytest.approx(welch.pvalue)
+    assert d.scheffe(df, "y", "g")["p_value"][0] == pytest.approx(pooled.pvalue)
+    pw = d.pairwise_tests(df, "y", "g")
+    assert pw["p_value"][0] == pytest.approx(welch.pvalue)
+    assert pw["p_adjusted"][0] == pytest.approx(welch.pvalue)
+    assert d.pairwise_tests(df, "y", "g", equal_var=True)["p_value"][
+        0
+    ] == pytest.approx(pooled.pvalue)
+
+
+@pytest.mark.slow
+@settings(max_examples=12)
+@given(st.integers(3, 5), st.integers(3, 8), st.integers(0, 10_000))
+def test_scheffe_more_conservative_than_tukey(k, n, seed):
+    rng = np.random.default_rng(seed)
+    df = pd.DataFrame(
+        {
+            "g": np.repeat(range(k), n),
+            "y": rng.normal(size=k * n) + np.repeat(range(k), n) * 0.3,
+        }
+    )
+    sch, tk = d.scheffe(df, "y", "g"), d.tukey(df, "y", "g")
+    assert (sch["p_value"].to_numpy() >= tk["p_value"].to_numpy() - 1e-9).all()
+    for tab in (sch, d.games_howell(df, "y", "g")):
+        assert ((tab["lower"] <= tab["diff"]) & (tab["diff"] <= tab["upper"])).all()
+        assert ((tab["p_value"] >= 0) & (tab["p_value"] <= 1)).all()
+
+
+def test_posthoc_errors():
+    df = pd.DataFrame({"g": ["a", "b", "b"], "y": [1.0, 2.0, 3.0]})
+    with pytest.raises(ValueError):
+        d.games_howell(df, "y", "g")
+    with pytest.raises(KeyError):
+        d.scheffe(df, "y", "zzz")
+    with pytest.raises(ValueError):
+        d.pairwise_tests(df.assign(g="a"), "y", "g")
+
+
+# ------------------------------------------------------------- nonparametric
+
+
+@given(st.integers(2, 4), st.integers(3, 8), st.integers(0, 10_000))
+def test_kruskal_matches_scipy(k, n, seed):
+    rng = np.random.default_rng(seed)
+    df = pd.DataFrame({"g": np.repeat(range(k), n), "y": rng.normal(size=k * n)})
+    ref = stats.kruskal(*[g["y"] for _, g in df.groupby("g")])
+    out = d.kruskal(df, "y", "g")
+    assert out["statistic"].iloc[0] == pytest.approx(ref.statistic)
+    assert out["p_value"].iloc[0] == pytest.approx(ref.pvalue)
+    assert out["df"].iloc[0] == k - 1
+
+
+def test_friedman_matches_scipy():
+    rng = np.random.default_rng(0)
+    rows = [(b, t, rng.normal() + 0.5 * t) for b in range(8) for t in range(3)]
+    df = pd.DataFrame(rows, columns=["block", "trt", "y"])
+    wide = df.pivot(index="block", columns="trt", values="y")
+    ref = stats.friedmanchisquare(*[wide[c] for c in wide.columns])
+    out = d.friedman(df, "y", "trt", "block")
+    assert out["statistic"].iloc[0] == pytest.approx(ref.statistic)
+    assert out["p_value"].iloc[0] == pytest.approx(ref.pvalue)
+    with pytest.raises(ValueError):
+        d.friedman(df.iloc[:-1], "y", "trt", "block")
+    with pytest.raises(ValueError):
+        d.friedman(df[df["trt"] < 2], "y", "trt", "block")
+
+
+@given(st.integers(0, 10_000))
+def test_welch_anova_two_groups_equals_welch_t(seed):
+    df = _two_groups(seed)
+    a, b = (g["y"].to_numpy() for _, g in df.groupby("g"))
+    ref = stats.ttest_ind(a, b, equal_var=False)
+    out = d.welch_anova(df, "y", "g").iloc[0]
+    assert out["F"] == pytest.approx(ref.statistic**2)
+    assert out["df2"] == pytest.approx(ref.df)
+    assert out["p_value"] == pytest.approx(ref.pvalue)
+
+
+def test_welch_anova_known_value():
+    # Three groups with clearly unequal variances; reference from the Welch formulas.
+    df = pd.DataFrame(
+        {
+            "g": ["a"] * 4 + ["b"] * 5 + ["c"] * 6,
+            "y": [10, 12, 11, 13, 20, 25, 15, 30, 22, 5, 6, 5.5, 7, 4.5, 6.5],
+        }
+    )
+    out = d.welch_anova(df, "y", "g").iloc[0]
+    assert out["df1"] == 2
+    assert out["p_value"] < 0.01
+    with pytest.raises(ValueError):
+        d.welch_anova(df.assign(y=1.0), "y", "g")
+
+
+@settings(max_examples=25)
+@given(st.integers(0, 1000))
+def test_permutation_anova_properties(seed):
+    rng = np.random.default_rng(seed)
+    df = pd.DataFrame({"g": np.repeat(range(3), 5), "y": rng.normal(size=15)})
+    a = d.permutation_anova(df, "y", "g", n_perm=199, seed=seed)
+    b = d.permutation_anova(df, "y", "g", n_perm=199, seed=seed)
+    pd.testing.assert_frame_equal(a, b)
+    assert 1 / 200 <= a["p_value"].iloc[0] <= 1.0
+    f, _ = stats.f_oneway(*[g["y"] for _, g in df.groupby("g")])
+    assert a["F"].iloc[0] == pytest.approx(f)
+
+
+def test_permutation_anova_agrees_with_f_test_and_detects_effect():
+    rng = np.random.default_rng(3)
+    df = pd.DataFrame({"g": np.repeat(range(3), 20), "y": rng.normal(size=60)})
+    exact = stats.f_oneway(*[g["y"] for _, g in df.groupby("g")]).pvalue
+    perm = d.permutation_anova(df, "y", "g", n_perm=4999, seed=1)["p_value"].iloc[0]
+    assert abs(perm - exact) < 0.05
+    shifted = df.assign(y=df["y"] + df["g"] * 5.0)
+    assert (
+        d.permutation_anova(shifted, "y", "g", n_perm=999, seed=1)["p_value"].iloc[0]
+        < 0.01
+    )
+    with pytest.raises(ValueError):
+        d.permutation_anova(df.assign(g=1), "y", "g")
+    with pytest.raises(ValueError):
+        d.permutation_anova(df, "y", "g", n_perm=0)
+
+
+# -------------------------------------------------------------- mixed models
+
+
+@settings(max_examples=30)
+@given(st.integers(3, 8), st.integers(2, 5), st.integers(0, 10_000))
+def test_mixed_one_way_matches_anova_estimators(groups, reps, seed):
+    rng = np.random.default_rng(seed)
+    u = rng.normal(scale=2.0, size=groups)
+    df = pd.DataFrame(
+        {
+            "g": np.repeat(range(groups), reps),
+            "y": 10 + np.repeat(u, reps) + rng.normal(size=groups * reps),
+        }
+    )
+    tab = d.anova(df, "y", ["g"])
+    msa, mse = tab.loc["g", "mean_sq"], tab.loc["Residual", "mean_sq"]
+    res = d.mixed_model(df, "y", "1", ["g"])
+    assert res.fixed_effects.loc["Intercept", "estimate"] == pytest.approx(
+        df["y"].mean()
+    )
+    assert res.n_obs == groups * reps and res.n_groups == {"g": groups}
+    if msa > mse * 1.001:
+        assert res.variance_components["Residual"] == pytest.approx(mse, rel=1e-3)
+        assert res.variance_components["g"] == pytest.approx(
+            (msa - mse) / reps, rel=1e-2, abs=1e-3 * mse
+        )
+    elif msa < mse * 0.999:
+        sst = ((df["y"] - df["y"].mean()) ** 2).sum()
+        assert res.variance_components["g"] == pytest.approx(0.0, abs=1e-6)
+        assert res.variance_components["Residual"] == pytest.approx(
+            sst / (len(df) - 1), rel=1e-3
+        )
+
+
+def test_mixed_recovers_slope_and_variances():
+    rng = np.random.default_rng(7)
+    g, m = 40, 10
+    x = rng.normal(size=g * m)
+    u = np.repeat(rng.normal(scale=2.0, size=g), m)
+    df = pd.DataFrame(
+        {
+            "g": np.repeat(range(g), m),
+            "x": x,
+            "y": 1 + 2 * x + u + rng.normal(size=g * m),
+        }
+    )
+    res = d.mixed_model(df, "y", "x", ["g"])
+    assert res.fixed_effects.loc["x", "estimate"] == pytest.approx(2.0, abs=0.15)
+    assert res.variance_components["g"] == pytest.approx(4.0, rel=0.5)
+    assert res.variance_components["Residual"] == pytest.approx(1.0, rel=0.25)
+    assert (res.fixed_effects["p_value"] <= 1).all()
+
+
+def test_mixed_split_plot_and_two_random_factors():
+    rng = np.random.default_rng(2)
+    rows = []
+    for wp in range(12):
+        w = wp % 2
+        shift = rng.normal(scale=1.5)
+        for s in (0, 1):
+            rows.append((wp, w, s, shift + 2.0 * w + 1.0 * s + rng.normal(scale=0.5)))
+    df = pd.DataFrame(rows, columns=["wp", "W", "S", "y"])
+    res = d.mixed_model(df, "y", "W + S", ["wp"])
+    assert res.fixed_effects.loc["S", "estimate"] == pytest.approx(1.0, abs=0.5)
+    assert list(res.variance_components.index) == ["wp", "Residual"]
+    df["batch"] = df["wp"] % 3
+    res2 = d.mixed_model(df, "y", "W + S", ["wp", "batch"])
+    assert list(res2.variance_components.index) == ["wp", "batch", "Residual"]
+    assert (res2.variance_components >= 0).all()
+
+
+def test_mixed_errors():
+    df = pd.DataFrame(
+        {"g": [1, 1, 2, 2, 3, 3], "x": [1.0, 2, 3, 4, 5, 6], "y": [1.0, 2, 2, 4, 5, 7]}
+    )
+    with pytest.raises(ValueError):
+        d.mixed_model(df, "y", "x", [])
+    with pytest.raises(KeyError):
+        d.mixed_model(df, "y", "x", ["zzz"])
+    with pytest.raises(ValueError):
+        d.mixed_model(df.assign(g=1), "y", "x", ["g"])
+    with pytest.raises(ValueError, match="aliased"):
+        d.mixed_model(df.assign(x2=df["x"] * 2), "y", "x + x2", ["g"])
+    assert isinstance(d.mixed_model(df, "y", "x", "g"), d.MixedResult)

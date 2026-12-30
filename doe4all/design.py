@@ -102,7 +102,7 @@ def _defining_words(generators: str) -> tuple[list[str], list[frozenset]]:
     words = set()
     for r in range(1, len(basic) + 1):
         for combo in itertools.combinations(basic, r):
-            w = frozenset()
+            w: frozenset = frozenset()
             for c in combo:
                 w = w ^ c
             words.add(w)
@@ -158,8 +158,8 @@ def taguchi(name: str) -> pd.DataFrame:
     """
     key = str(name).upper()
     if key == "L9":
-        a, b = np.meshgrid(range(3), range(3), indexing="ij")
-        a, b = a.ravel(), b.ravel()
+        ga, gb = np.meshgrid(range(3), range(3), indexing="ij")
+        a, b = ga.ravel(), gb.ravel()
         cols = np.column_stack([a, b, (a + b) % 3, (a + 2 * b) % 3]) + 1
     elif key in {"L4", "L8", "L12", "L16"}:
         n = int(key[1:])
@@ -275,8 +275,8 @@ def bibd(
     k = check_int("block_size", block_size, 2)
     if k >= v:
         raise ValueError("block_size must be smaller than the number of treatments")
-    blocks = _tables.BIBD_CATALOG.get((v, k))
-    if blocks is None:
+    blocks: list = _tables.BIBD_CATALOG.get((v, k)) or []
+    if not blocks:
         if math.comb(v, k) > 200:
             raise ValueError(
                 f"no balanced incomplete block design available for v={v}, k={k}"
@@ -429,6 +429,15 @@ class DOptimalResult:
     d_efficiency: float
     log_det: float
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.doptimal_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def _d_efficiency(X: np.ndarray) -> float:
     n, p = X.shape
@@ -445,51 +454,16 @@ def d_optimal(
     seed: int | None = None,
     n_starts: int = 10,
 ) -> DOptimalResult:
-    """D-optimal design chosen from ``candidates`` with a Fedorov exchange."""
-    check_dataframe("candidates", candidates)
-    check_int("n_runs", n_runs, 1)
-    check_int("n_starts", n_starts, 1)
-    Xc = build_model_matrix(candidates, formula)[0].to_numpy(float)
-    N, p = Xc.shape
-    if n_runs < p:
-        raise ValueError(
-            f"n_runs ({n_runs}) must be >= number of model parameters ({p})"
-        )
-    rng = _rng(seed)
+    """D-optimal design chosen from ``candidates`` with a vectorized exchange.
 
-    def logdet(idx):
-        s, ld = np.linalg.slogdet(Xc[idx].T @ Xc[idx])
-        return ld if s > 0 else -np.inf
+    See :func:`doe4all.optimal.optimal_design` for the A, I and G criteria.
+    """
+    from doe4all.optimal import optimal_design
 
-    best_idx, best_ld = None, -np.inf
-    for _ in range(n_starts):
-        idx = None
-        for _try in range(200):
-            cand = rng.choice(N, size=n_runs, replace=n_runs > N)
-            if np.isfinite(logdet(cand)):
-                idx = cand
-                break
-        if idx is None:
-            continue
-        cur = logdet(idx)
-        improved = True
-        while improved:
-            improved = False
-            for pos in range(n_runs):
-                for c in range(N):
-                    if c == idx[pos]:
-                        continue
-                    trial = idx.copy()
-                    trial[pos] = c
-                    ld = logdet(trial)
-                    if ld > cur + 1e-10:
-                        idx, cur, improved = trial, ld, True
-        if cur > best_ld:
-            best_idx, best_ld = idx.copy(), cur
-    if best_idx is None:
-        raise ValueError("could not find a non-singular design from the candidates")
-    design = candidates.iloc[best_idx].reset_index(drop=True)
-    return DOptimalResult(design, _d_efficiency(Xc[best_idx]), float(best_ld))
+    res = optimal_design(
+        candidates, formula, n_runs, criterion="D", seed=seed, n_starts=n_starts
+    )
+    return DOptimalResult(res.design, res.d_efficiency, res.log_det)
 
 
 # --------------------------------------------------------------------------
@@ -514,6 +488,15 @@ class DesignReport:
     n_runs: int
     max_abs_correlation: float
     d_efficiency: float | None
+
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.report_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
 
 
 def evaluate_design(design: pd.DataFrame, formula: str | None = None) -> DesignReport:

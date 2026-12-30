@@ -204,7 +204,7 @@ def anova(
 
     X = np.ones((n, 1))
     prev_rss, prev_rank = _linmodel.rss(X, y)
-    rows = []
+    rows: list[list] = []
     for kind, t in ordered:
         Xt, _ = build_model_matrix(df, ":".join(t), categorical=cat)
         cand = np.hstack([X, Xt.to_numpy(float)])
@@ -225,13 +225,14 @@ def anova(
     wp_row = next((r for r in rows if r[0] == "wp_error"), None)
     ms_wp = wp_row[2] / wp_row[3] if wp_row else None
 
-    out_rows, index = [], []
+    out_rows: list[list] = []
+    index: list[str] = []
     for kind, name, ss, d in rows:
         if kind == "wp_error":
             out_rows.append([ss, d, ss / d, np.nan, np.nan])
         else:
             t_is_wp = kind == "term" and is_wp(tuple(name.split(":")))
-            if t_is_wp and ms_wp is not None:
+            if t_is_wp and wp_row is not None and ms_wp is not None:
                 ms, f, p = _f_test(ss, d, ms_wp, wp_row[3])
             else:
                 ms, f, p = _f_test(ss, d, ms_res, df_res)
@@ -262,8 +263,8 @@ def factorial_effects(
     """
     check_dataframe("design", design)
     check_int("max_order", max_order, 1)
-    y = np.asarray(y, dtype=float)
-    if len(y) != len(design):
+    yv = np.asarray(y, dtype=float)
+    if len(yv) != len(design):
         raise ValueError("y and design must have the same length")
     if not np.isin(design.to_numpy(), [-1, 1]).all():
         raise ValueError("design must be coded with -1/+1")
@@ -271,7 +272,7 @@ def factorial_effects(
     for order in range(1, max_order + 1):
         for cols in itertools.combinations(design.columns, order):
             contrast = np.prod([design[c].to_numpy() for c in cols], axis=0)
-            rows[":".join(cols)] = 2.0 * float(contrast @ y) / len(y)
+            rows[":".join(cols)] = 2.0 * float(contrast @ yv) / len(yv)
     out = pd.DataFrame({"effect": pd.Series(rows)})
     return out.reindex(
         out["effect"].abs().sort_values(ascending=False, kind="stable").index
@@ -284,6 +285,15 @@ class LenthResult:
     margin_of_error: float
     simultaneous_margin: float
     active: list[str]
+
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.lenth_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
 
 
 def lenth(effects: pd.Series, alpha: float = 0.05) -> LenthResult:
@@ -389,6 +399,15 @@ class FitResult:
     data: pd.DataFrame
     response: str
     leverage: np.ndarray
+
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.fit_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
 
 
 def fit(data: pd.DataFrame, response: str, formula: str) -> FitResult:
@@ -575,6 +594,15 @@ class RSMResult:
     nature: Literal["maximum", "minimum", "saddle"]
     eigenvalues: np.ndarray
 
+    def summary(self, digits: int = 4) -> str:
+        """Readable text summary of this result (``str(result)`` is the same)."""
+        from doe4all import _summaries
+
+        return _summaries.rsm_summary(self, digits)
+
+    def __str__(self) -> str:
+        return self.summary()
+
 
 def rsm_formula(factors: Sequence[str]) -> str:
     f = list(factors)
@@ -612,7 +640,7 @@ def rsm_fit(data: pd.DataFrame, response: str, factors: Sequence[str]) -> RSMRes
         else "minimum" if (eig > tol).all() else "saddle"
     )
     y0 = est["Intercept"] + 0.5 * float(b @ xs)
-    return RSMResult(fr, pd.Series(xs, index=factors), float(y0), nature, eig)
+    return RSMResult(fr, pd.Series(xs, index=factors), float(y0), nature, eig)  # type: ignore[arg-type]
 
 
 def steepest_path(

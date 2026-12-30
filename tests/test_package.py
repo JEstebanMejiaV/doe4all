@@ -124,3 +124,36 @@ def test_result_types():
     assert isinstance(d.rsm_fit(df, "y", ["x1", "x2"]), d.RSMResult)
     assert isinstance(d.lenth(pd.Series(np.arange(1.0, 8.0))), d.LenthResult)
     assert d.Target("max", 0, 1).weight == 1.0
+
+
+def test_new_result_types():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({"x": rng.normal(size=40)})
+    df["y"] = rng.poisson(np.exp(0.3 * df["x"])).astype(float)
+    assert isinstance(d.glm(df, "y", "x", family="poisson"), d.GLMResult)
+    fac = d.full_factorial({"A": [-1, 1], "B": [-1, 1]}, replicates=3)
+    fac["y"] = 1.0 + fac["A"] + rng.normal(size=len(fac))
+    assert isinstance(d.select_model(fac, "y", ["A", "B"]), d.SelectionResult)
+    cand = d.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
+    assert isinstance(d.optimal_design(cand, "a + b", 4, seed=0), d.OptimalDesignResult)
+    tg = d.taguchi_analysis(d.taguchi("L4"), rng.uniform(1, 2, size=(4, 3)))
+    assert isinstance(tg, d.TaguchiResult)
+    mix = d.simplex_lattice(3, 2)
+    mix["y"] = np.arange(len(mix), dtype=float) ** 2
+    assert isinstance(
+        d.mixture_fit(mix, "y", ["x1", "x2", "x3"], "linear"), d.MixtureFit
+    )
+    grr = pd.DataFrame(
+        [
+            (p, o, 10 + p + 0.1 * o + rng.normal(scale=0.2))
+            for p in range(5)
+            for o in range(2)
+            for _ in range(2)
+        ],
+        columns=["part", "op", "y"],
+    )
+    assert isinstance(d.gauge_rr(grr, "y", "part", "op"), d.GaugeRRResult)
+    assert isinstance(
+        d.capability(rng.normal(10, 1, 50), 5.0, 15.0), d.CapabilityResult
+    )
+    assert isinstance(d.simulate_power(lambda g: 0.01, n_sim=5), d.PowerResult)

@@ -1,0 +1,50 @@
+site_name: doe4all
+site_description: Design and analysis of experiments and observational studies in Python
+repo_url: https://github.com/JEstebanMejiaV/doe4all
+repo_name: JEstebanMejiaV/doe4all
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            show_source: false
+            show_root_heading: true
+            heading_level: 3
+            members_order: source
+
+nav:
+  - Home: index.md
+  - Guides:
+      - Designing experiments: design.md
+      - Analyzing experiments: analysis.md
+      - Power and sample size: power.md
+      - Observational studies: observational.md
+      - Robust design, mixtures and quality: quality.md
+      - Plots: plots.md
+  - API reference:
+      - api/index.md
+      - Design: api/design.md
+      - Optimal designs and augmentation: api/optimal.md
+      - Analysis: api/analysis.md
+      - Models and tests: api/models.md
+      - Power: api/power.md
+      - Observational: api/observational.md
+      - Quality: api/quality.md
+      - Plots: api/plots.md
+  - Development: development.md
