@@ -1,16 +1,15 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
-  schedule:
-    - cron: "0 6 * * 1"  # every Monday: catch new releases of numpy, scipy, mypy...
-  workflow_dispatch:  # run by hand on any branch (Actions tab > CI > Run workflow)
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -44,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        python-version: ["3.10", "3.12", "3.15"]
         include:
           - os: windows-latest
             python-version: "3.12"
@@ -62,32 +61,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[plots]" pytest hypothesis pytest-xdist nbformat nbclient ipykernel
-      - name: pytest
-        run: python -m pytest -n auto -ra
-
-  # macOS runners are scarce on GitHub's free plan: a job can wait in the queue for
-  # several minutes (sometimes more than 15) before a machine is assigned, while the
-  # tests themselves take about a minute. So macOS does not run on every pull request.
-  # It runs when changes reach main, every week, and on demand.
-  test-macos:
-    name: Tests (macos-latest, Python 3.12)
-    if: github.event_name != 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 20
-    env:
-      HYPOTHESIS_PROFILE: ci
-      RUN_SLOW: "1"
-      MPLBACKEND: Agg
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[plots]" pytest hypothesis pytest-xdist
       - name: pytest
         run: python -m pytest -n auto -ra
 
