@@ -1,0 +1,72 @@
+# doe4all
+
+Python package for the design and analysis of experiments and observational
+studies. It covers the whole workflow: generate and evaluate a design, randomize
+the runs, analyze the results, plan sample size, and estimate effects from
+observational data.
+
+Every function takes and returns pandas objects, uses only numpy, pandas and
+scipy (matplotlib is optional), and gives the same result for the same `seed`.
+
+## Install
+
+```bash
+pip install doe4all            # numpy, pandas, scipy
+pip install "doe4all[plots]"   # adds matplotlib
+```
+
+Python 3.10 or later.
+
+## A first experiment
+
+Design a 2³ factorial with two replicates, randomize the run order, "run" the
+experiment (here the responses are simulated), and analyze it.
+
+```python
+import numpy as np
+import doe4all as d
+
+design = d.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1]}, replicates=2)
+runs = d.randomize(design, seed=1)
+
+rng = np.random.default_rng(1)
+runs["y"] = (
+    10 + 3 * runs["A"] - 2 * runs["B"] + 1.5 * runs["A"] * runs["B"]
+    + rng.normal(scale=0.5, size=len(runs))
+)
+
+table = d.anova(runs, "y", ["A", "B", "C"])
+print(d.summary(table))
+```
+
+The `summary` function prints any result as an aligned table. Result objects also
+have a `.summary()` method, and `str(result)` gives the same text:
+
+```python
+fit = d.fit(runs, "y", "A + B + A:B")
+print(fit.summary())
+print(d.conf_int(fit))
+```
+
+```text
+Linear model: y ~ A + B + A:B
+=============================
+Observations         16
+Residual df          12
+R-squared            0.9894
+...
+```
+
+## Where next
+
+- [Designing experiments](design.md): factorial, screening, blocked, response
+  surface, mixture and optimal designs, and how to augment them.
+- [Analyzing experiments](analysis.md): ANOVA (Types I, II and III), effects,
+  models, post-hoc tests, GLMs, mixed models and model selection.
+- [Power and sample size](power.md): closed-form and simulated power.
+- [Observational studies](observational.md): propensity scores, matching and
+  doubly robust estimation.
+- [Robust design, mixtures and quality](quality.md): Taguchi, Scheffé models,
+  gauge R&R and capability.
+
+All Python examples in this site are run by the test suite, so they stay correct.
