@@ -1,0 +1,90 @@
+# Publish doe4all to PyPI with Trusted Publishing (no passwords or tokens stored).
+#
+#   * Run by hand (Actions > Publish > Run workflow)  -> TestPyPI, to rehearse.
+#   * Publish a GitHub Release named vX.Y.Z            -> PyPI.
+#
+# One-time setup, done by the PyPI account owner: register this workflow as a
+# "pending publisher" on pypi.org (environment "pypi") and test.pypi.org (environment
+# "testpypi"), and create both environments in GitHub (Settings > Environments),
+# requiring a manual approval for "pypi". See docs/development.md, "Releasing".
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and check the distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check the version (and the release tag)
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            python tools/check_version.py "${{ github.event.release.tag_name }}"
+          else
+            python tools/check_version.py
+          fi
+      - name: Build the wheel and the source distribution
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Test the built wheel
+        # "pytest" (not "python -m pytest") with importlib mode keeps the source tree
+        # off sys.path, so the tests import the wheel that is about to be uploaded.
+        run: |
+          python -m pip install "$(ls dist/*.whl)[plots]" pytest hypothesis pytest-xdist
+          (cd "$RUNNER_TEMP" && python -c "import doe4all; print('testing', doe4all.__file__)")
+          DOE4ALL_EXPECT_INSTALLED=1 pytest --import-mode=importlib -p no:cacheprovider -n auto -q
+      - uses: actions/upload-artifact@v5
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/doe4all
+    permissions:
+      id-token: write  # mandatory for Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: python-package-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true  # rehearsing the same version twice is not an error
+
+  publish-pypi:
+    name: Publish to PyPI
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/doe4all
+    permissions:
+      id-token: write  # mandatory for Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: python-package-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

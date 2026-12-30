@@ -5,6 +5,33 @@ description = "Python package for the design and analysis of experiments and obs
 authors = ["Juanes Mejia <juanesteban8@gmail.com>"]
 readme = "README.md"
 license = "MIT"
+homepage = "https://github.com/JEstebanMejiaV/doe4all"
+repository = "https://github.com/JEstebanMejiaV/doe4all"
+documentation = "https://jestebanmejiav.github.io/doe4all/"
+keywords = [
+    "design of experiments",
+    "doe",
+    "anova",
+    "response surface",
+    "factorial design",
+    "optimal design",
+    "causal inference",
+    "statistics",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Manufacturing",
+    "Intended Audience :: Healthcare Industry",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
+packages = [{ include = "doe4all" }]
+
+[tool.poetry.urls]
+"Bug Tracker" = "https://github.com/JEstebanMejiaV/doe4all/issues"
 
 [tool.poetry.dependencies]
 python = "^3.10"
