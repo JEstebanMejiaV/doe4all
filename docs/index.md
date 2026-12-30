@@ -17,6 +17,23 @@ pip install "doe4all[plots]"   # adds matplotlib
 
 Python 3.10 or later.
 
+## Everyday experiments
+
+If you are new to experiments, start with [`doe4all.personal`](personal.md). It uses
+ordinary lists and dictionaries and returns a short answer in plain English:
+
+```python
+from doe4all.personal import compare_options
+
+print(compare_options({
+    "coffee": [7, 8, 6, 7],
+    "tea": [5, 6, 5, 6],
+}))
+```
+
+The [everyday experiments guide](personal.md) also covers before-and-after measurements,
+two-choice settings and choosing a starting number of trials.
+
 ## A first experiment
 
 Design a 2³ factorial with two replicates, randomize the run order, "run" the
@@ -59,8 +76,9 @@ R-squared            0.9894
 
 ## Where next
 
-- [Case studies](notebooks/index.md): ten realistic worked notebooks, from a process
-  optimization to an A/B test, each with context, the code, its printed output and its plots.
+- [Case studies](notebooks/index.md): eleven realistic worked notebooks, from a process
+  optimization to an A/B test and a beginner-friendly strength-training experiment, each
+  with context, the code, its printed output and its plots.
 - [Designing experiments](design.md): factorial, screening, blocked, response
   surface, mixture and optimal designs, and how to augment them.
 - [Analyzing experiments](analysis.md): ANOVA (Types I, II and III), effects,

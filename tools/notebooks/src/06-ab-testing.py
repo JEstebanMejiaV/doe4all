@@ -8,7 +8,11 @@
 # | **Methods** | Power by simulation, binomial GLM, multiple-comparison correction, interaction (heterogeneous effect) test, sequential-peeking demonstration |
 # | **Library functions** | `simulate_power`, `glm`, `adjust_pvalues`, `compare_glm` |
 #
-# ## Background
+# ## Question
+#
+# Do the new checkout pages convert better than the current page, and for whom?
+#
+# ## Why it matters
 #
 # An online shop tests two redesigned checkout pages (**B** and **C**) against the current
 # one (**control**). Roughly 4 % of visitors buy today, and the team cares about a lift of
@@ -44,6 +48,12 @@ pd.set_option("display.precision", 4)
 rng = np.random.default_rng(10)
 
 # %% [markdown]
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
+#
 # ## 1. How much traffic do we need? Power by simulation
 #
 # Power is the probability that the test detects the lift *if it is real*. Closed-form
@@ -269,7 +279,7 @@ fig.tight_layout()
 #   against the wrong baseline.
 # - **Only p-values.** Present the odds ratio or the difference in rates with an interval.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - About 40,000 visitors per arm are needed for 80 % power to detect +0.4 pp.
 # - After correction for two comparisons, both pages beat the control on average
@@ -278,7 +288,7 @@ fig.tight_layout()
 #   6.0 % and does nothing on mobile (the interaction test, p about 0.01). Recommend C for
 #   desktop only.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Change `lift` to 0.002 and find the sample size that reaches 80 % power.
 # 2. Increase `per_day` or reduce `days` in the peeking experiment. Does peeking still hurt?

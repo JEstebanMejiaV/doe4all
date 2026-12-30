@@ -8,7 +8,11 @@
 # | **Methods** | Resolution III screening, fold-over, stepwise model search, response surface from an existing design, optimal augmentation |
 # | **Library functions** | `fractional_factorial`, `alias_structure`, `foldover`, `select_model`, `add_axial_points`, `augment_d_optimal`, `design_criteria`, `fds_curve`, `rsm_fit` |
 #
-# ## Background
+# ## Question
+#
+# Which tool settings drive the etch rate, and where is the best operating point?
+#
+# ## Why it matters
 #
 # A plasma etching tool has **seven settings** that could affect the etch rate (nm/min).
 # Each run costs a wafer and an hour. A full factorial would need 128 runs and a response
@@ -70,6 +74,12 @@ def etch(coded, day=0.0, noise=6.0):
 
 
 # %% [markdown]
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
+#
 # ## Stage 1: screen seven factors in eight runs
 #
 # `a b c d=ab e=ac f=bc g=abc` is the classic 2⁷⁻⁴ design: factors a, b, c form a full
@@ -299,7 +309,7 @@ fig.tight_layout()
 #   designs; prefer partial F tests or a pre-specified model.
 # - **Restarting from scratch at each stage.** Augment instead.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - Seven factors were screened in 8 runs; an apparent temperature effect turned out to be
 #   the power × pressure interaction (fold-over, 8 more runs).
@@ -310,7 +320,7 @@ fig.tight_layout()
 #   edge. The next experiment should extend the region in that direction.
 # - In total: 8 + 8 + 7 = 23 runs, against 128 for a single full factorial.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Replace `criterion="pvalue"` by `"bic"` in `select_model` and count the terms chosen.
 # 2. Make temperature a real factor (add `+ 20 * t` to the rate) and see how the stage 1

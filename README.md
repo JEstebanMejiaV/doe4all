@@ -11,6 +11,23 @@ pip install "doe4all[plots]"   # adds matplotlib for doe4all.plots
 
 Python 3.10 or later.
 
+## Everyday experiments
+
+For a small everyday question, use the beginner-friendly functions in `doe4all.personal`.
+They accept ordinary lists and dictionaries and return a short answer in plain English:
+
+```python
+from doe4all.personal import compare_options
+
+print(compare_options({
+    "coffee": [7, 8, 6, 7],
+    "tea": [5, 6, 5, 6],
+}))
+```
+
+Use `compare_before_after` for two measurements of the same subjects and
+`compare_settings` for two-choice settings. See the [everyday experiments guide](https://jestebanmejiav.github.io/doe4all/guides/everyday-experiments/) for the complete beginner workflow. The full `doe4all` API remains available for larger or more technical studies.
+
 ## Modules
 
 | Module | What it does |

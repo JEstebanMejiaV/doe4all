@@ -8,7 +8,11 @@
 # | **Methods** | Power analysis, randomized complete block design, Latin square, split-plot design, ANOVA with blocks, mixed model |
 # | **Library functions** | `sample_size_anova`, `randomized_block`, `latin_square`, `split_plot`, `anova`, `effect_sizes`, `fit`, `conf_int`, `adjust_pvalues`, `mixed_model` |
 #
-# ## Background
+# ## Question
+#
+# Which wheat variety yields most, and do irrigation and fertilizer work together?
+#
+# ## Why it matters
 #
 # Field experiments have a problem that laboratory ones do not: **the ground is not
 # uniform**. Soil fertility, drainage and sun exposure change from one end of the field
@@ -44,6 +48,12 @@ pd.set_option("display.precision", 3)
 rng = np.random.default_rng(3)
 
 # %% [markdown]
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
+#
 # ## 1. How many plots do I need?
 #
 # Before sowing anything, decide how big the trial must be. Suppose the four varieties
@@ -340,7 +350,7 @@ print(mixed.summary())
 # - **Reporting only p-values.** The contrast intervals show how much better a variety is,
 #   which is what a farmer cares about.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - A six-block design detects a 0.9 t/ha difference; blocks absorbed 76 % of the total
 #   variation.
@@ -349,7 +359,7 @@ print(mixed.summary())
 # - Drip irrigation and enriched fertilizer each increase yield, with no strong
 #   interaction; irrigation must be judged against whole-plot error.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Set the block standard deviation to 0.1 (`rng.normal(0, 0.1, 6)`) and compare the
 #    two ANOVAs. When does blocking stop mattering?

@@ -8,7 +8,11 @@
 # | **Methods** | Gauge R&R (crossed ANOVA), distinct categories, capability indices, individuals chart |
 # | **Library functions** | `gauge_rr`, `capability`, `plots.interaction_plot` |
 #
-# ## Background
+# ## Question
+#
+# Is the caliper good enough to measure a shaft, and does the process meet its tolerance?
+#
+# ## Why it matters
 #
 # A shaft diameter is specified as **10.00 ± 0.10 mm**. Operators measure parts with a
 # digital caliper. Before anyone declares the process capable (or incapable) there are two
@@ -55,6 +59,12 @@ pd.set_option("display.precision", 4)
 rng = np.random.default_rng(31)
 
 # %% [markdown]
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
+#
 # ## 1. The gauge R&R study
 #
 # **Design of the study.** Choose 10 parts that span the real process variation (not 10
@@ -254,14 +264,14 @@ print(f"Pp of the process alone: {pp_true:.2f}")
 # - **Computing Cpk on an unstable process.** Check the individuals chart first.
 # - **Mixing up control limits and specification limits.**
 #
-# ## Summary for the report
+# ## Answer
 #
 # - The caliper is in the marginal zone (17 % of study variation, ndc 8). Most of the
 #   gauge variation is between operators: standardize the procedure.
 # - The process is capable (Cp 1.8, Cpk 1.5, about 14 PPM expected) and stable.
 # - Centering the process to 10.00 mm would raise Cpk to about 1.8.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Increase the repeatability noise from 0.004 to 0.015. How do %StudyVar and ndc change?
 # 2. Set `operator_bias` to zero: does the `operator` ANOVA effect disappear?

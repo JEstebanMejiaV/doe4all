@@ -8,7 +8,11 @@
 # | **Methods** | Taguchi L9 inner array, crossed noise array, signal-to-noise ratios, two-step optimization, confirmation run |
 # | **Library functions** | `taguchi`, `full_factorial`, `crossed_array`, `signal_to_noise`, `taguchi_analysis` |
 #
-# ## Background
+# ## Question
+#
+# Which machine settings keep the part size on target when humidity and the resin lot change?
+#
+# ## Why it matters
 #
 # An injection-molded housing must measure **25.00 mm**. On average the process hits
 # the target, yet parts scatter: after a humid day or when a new resin lot arrives, a
@@ -54,6 +58,12 @@ pd.set_option("display.precision", 3)
 rng = np.random.default_rng(7)
 
 # %% [markdown]
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
+#
 # ## Planning the experiment
 #
 # `d.taguchi("L9")` returns the standard orthogonal array with levels 1, 2, 3. Each
@@ -247,7 +257,7 @@ print(f"spread under noise, chosen setting : {chosen.std(ddof=1):.3f} mm")
 # - **Using the wrong S/N.** "Larger is better" and "smaller is better" exist too (for
 #   strength, wear, or defects). Choose by what the customer wants.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - Injection pressure and cooling time determine how sensitive the part is to humidity
 #   and the resin lot; melt temperature only shifts the average.
@@ -255,7 +265,7 @@ print(f"spread under noise, chosen setting : {chosen.std(ddof=1):.3f} mm")
 #   temperature level 2 (to land on 25.00 mm), hold pressure level 2.
 # - Part-to-part spread under noise roughly halves, confirmed by a new run.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Change `kind="nominal"` to `"smaller"` after redefining the response as the
 #    deviation `abs(size - 25)`. How does the ranking of factors change?

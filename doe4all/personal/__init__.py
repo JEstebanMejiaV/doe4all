@@ -1,40 +1,33 @@
-"""Everyday experiments in plain English.
+"""Easy-to-use functions for small everyday experiments.
 
-``doe4all.personal`` lets you plan a small experiment, record what happened and
-get an answer without statistical vocabulary. A complete example, comparing two
-ways of making coffee::
+Give the module ordinary lists and dictionaries. It returns a short answer in
+plain English, so you can compare ideas without learning statistical terms.
 
-    import doe4all.personal as me
+Example:
 
-    plan = me.plan_comparison(["French press", "drip"], times=5, seed=1)
-    print(plan)                      # instructions, then the run sheet
+    >>> from doe4all.personal import compare_options
+    >>> answer = compare_options(
+    ...     {"coffee": [7, 8, 6, 7], "tea": [5, 6, 5, 6]}
+    ... )
+    >>> "coffee" in answer
+    True
 
-    plan.record([7, 6, 8, 5, 7, 6, 5, 8, 6, 7])   # in run sheet order
-    verdict = plan.analyze(goal="higher")
-    print(verdict)                   # answer, confidence, small table
-    verdict.details                  # the technical side, if you are curious
+For more advanced workflows, the implementation modules remain available for
+internal use, but they are deliberately not part of this beginner-facing API.
 """
 
 from __future__ import annotations
 
-from doe4all.personal.analysis import Verdict, analyze_results
-from doe4all.personal.plans import (
-    Plan,
-    load_plan,
-    plan_before_after,
-    plan_combinations,
-    plan_comparison,
+from .simple import (
+    compare_before_after,
+    compare_options,
+    compare_settings,
+    how_many_trials,
 )
-from doe4all.personal.sizing import Suggestion, how_many_trials
 
 __all__ = [
-    "Plan",
-    "Suggestion",
-    "Verdict",
-    "analyze_results",
+    "compare_before_after",
+    "compare_options",
+    "compare_settings",
     "how_many_trials",
-    "load_plan",
-    "plan_before_after",
-    "plan_combinations",
-    "plan_comparison",
 ]

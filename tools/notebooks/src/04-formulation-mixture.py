@@ -8,7 +8,11 @@
 # | **Methods** | Mixture design with component limits (pseudo-components), Scheffé models, multi-response search |
 # | **Library functions** | `simplex_lattice`, `simplex_centroid`, `from_pseudo`, `mixture_fit`, `predict_mixture`, `mixture_optimum` |
 #
-# ## Background
+# ## Question
+#
+# Which blend of oil, emulsifier and water gives the target viscosity and best stability?
+#
+# ## Why it matters
 #
 # A cosmetic cream has three ingredients, and their proportions must add up to 100 %. That
 # single fact breaks the usual experimental logic: you cannot change the oil content
@@ -57,6 +61,12 @@ print("share left to distribute:", round(1 - sum(lower.values()), 2))
 # squeezed into a tiny corner. **Pseudo-components** re-scale the feasible triangle to a
 # full standard simplex, so the usual designs apply, and `from_pseudo` converts the
 # points back to real proportions.
+#
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
 #
 # ## Design: 11 blends
 #
@@ -282,7 +292,7 @@ d.mixture_optimum(stab, maximize=True, lower=lower, upper=upper).round(3)
 # - **Optimizing one property at a time.** The most stable blend is useless if the cream
 #   is not spreadable.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - The feasible region is a small triangle (13 % of the formula can vary).
 # - Viscosity is driven by emulsifier and oil; stability favors water, so the two
@@ -290,7 +300,7 @@ d.mixture_optimum(stab, maximize=True, lower=lower, upper=upper).round(3)
 # - The best compromise meets the viscosity window with the highest predicted stability
 #   (about 20 % oil, 7 % emulsifier, 73 % water); confirm with replicates before scale-up.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Narrow the viscosity window to 3800-4200 with `between(3800, 4200)`. How many
 #    blends remain, and how much stability do you lose?

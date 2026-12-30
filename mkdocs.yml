@@ -35,6 +35,7 @@ plugins:
 nav:
   - Home: index.md
   - Guides:
+      - Everyday experiments: personal.md
       - Designing experiments: design.md
       - Analyzing experiments: analysis.md
       - Power and sample size: power.md

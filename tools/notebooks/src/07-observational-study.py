@@ -8,7 +8,11 @@
 # | **Methods** | Propensity scores, covariate balance, overlap, IPW, stratification, matching, AIPW, bootstrap intervals, difference-in-differences |
 # | **Library functions** | `propensity_scores`, `balance_table`, `ate_ipw`, `ate_stratified`, `ate_aipw`, `match_nearest`, `bootstrap_ci`, `diff_in_diff` |
 #
-# ## Background
+# ## Question
+#
+# Did the follow-up programme reduce readmissions or raise sales?
+#
+# ## Why it matters
 #
 # Randomized experiments are the gold standard, but often they are impossible or
 # unethical, and the data you have come from *observation*: patients who got a program
@@ -81,6 +85,12 @@ readmitted = (rng.random(n) < np.clip(risk - 0.05 * program, 0.01, 0.99)).astype
 patients.assign(program=program, readmitted=readmitted).head()
 
 # %% [markdown]
+# ## Data
+#
+# The measurements in this case are simulated so the known answer can be checked.
+#
+# ## Experiment
+#
 # ## 1. The naive comparison
 
 # %%
@@ -330,7 +340,7 @@ print(f"effect of the price cut: {did_fit.coefficients.loc['treated', 'estimate'
 # - **Treating rows as independent in a panel.** Use the unit (store) as the unit of
 #   analysis.
 #
-# ## Summary for the report
+# ## Answer
 #
 # - Naively the program looks harmful (+8 points), because enrolled patients were sicker.
 # - After adjusting (IPW, stratification, matching and AIPW), the program reduces
@@ -338,7 +348,7 @@ print(f"effect of the price cut: {did_fit.coefficients.loc['treated', 'estimate'
 # - The price cut raised sales by about 5.4 units per store-period (95 % interval roughly
 #   3.7 to 7.2) according to difference-in-differences, with no pre-trend.
 #
-# ## Try it yourself
+# ## What to do next
 #
 # 1. Make enrollment depend on a hidden variable too (add a term to `enroll_logit` that you
 #    exclude from `patients`) and see how far the estimates drift from −0.05.

@@ -12,14 +12,12 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 
 import doe4all
-from doe4all.personal import (
-    Verdict,
-    analyze_results,
+from doe4all.personal.analysis import Verdict, analyze_results, confidence_label
+from doe4all.personal.plans import (
     plan_before_after,
     plan_combinations,
     plan_comparison,
 )
-from doe4all.personal.analysis import confidence_label
 
 matplotlib.use("Agg")
 
@@ -403,8 +401,16 @@ def test_analysis_errors():
         yes_no.analyze(goal=0.5)
 
 
-def test_exported_from_both_places():
-    for name in ("analyze_results", "Verdict", "load_plan", "plan_combinations"):
-        assert hasattr(doe4all, name) and name in doe4all.__all__
-        assert getattr(doe4all, name) is getattr(doe4all.personal, name)
-    assert isinstance(_clear_comparison().analyze().summary, pd.DataFrame)
+def test_beginner_api_is_small_and_not_exported_from_the_main_package():
+    import doe4all.personal as personal
+
+    assert personal.__all__ == [
+        "compare_before_after",
+        "compare_options",
+        "compare_settings",
+        "how_many_trials",
+    ]
+    for name in ("Plan", "Verdict", "Suggestion", "load_plan"):
+        assert not hasattr(personal, name)
+        assert not hasattr(doe4all, name)
+    assert not hasattr(doe4all, "compare_options")
