@@ -1,0 +1,3552 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Design and analysis of experiments and observational studies in Python">
+      
+      
+      
+      
+        <link rel="prev" href="../analysis/">
+      
+      
+        <link rel="next" href="../power/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Models and tests - doe4all</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#models-and-tests" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="doe4all" class="md-header__button md-logo" aria-label="doe4all" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            doe4all
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Models and tests
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/JEstebanMejiaV/doe4all" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    JEstebanMejiaV/doe4all
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="doe4all" class="md-nav__button md-logo" aria-label="doe4all" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    doe4all
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/JEstebanMejiaV/doe4all" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    JEstebanMejiaV/doe4all
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../personal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Everyday experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Designing experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analyzing experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../power/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Power and sample size
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../observational/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observational studies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Robust design, mixtures and quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plots
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case studies
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Case studies
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case studies: worked notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/01-process-optimization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 1: Optimizing a chemical process
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/02-robust-design-molding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 2: Making a molded part insensitive to the shop floor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/03-field-trials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 3: Field trials with blocks and split plots
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/04-formulation-mixture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 4: Formulating a cream with a mixture design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/05-measurement-and-capability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 5: Can we trust the gauge, and is the process capable?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/06-ab-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 6: An online A/B test, from sample size to decision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/07-observational-study/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 7: Estimating an effect without randomizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/08-counts-and-times/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 8: Defect counts and repair times
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/09-multicenter-trial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 9: A multicenter trial with a baseline measurement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/10-sequential-experimentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 10: Experimenting in stages
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/11-strength-training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 11: Simple strength-training experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notebooks/12-personal-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case 12: Try an everyday experiment in a few minutes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../optimal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optimal designs and augmentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models and tests
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models and tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.glm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        glm
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="glm">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.GLMResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GLMResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="GLMResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.GLMResult.summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.glm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        glm
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.predict_glm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        predict_glm
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.glm_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        glm_residuals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.compare_glm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compare_glm
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.ancova" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ancova
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ancova">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.ancova.ancova" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ancova
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.ancova.homogeneity_of_slopes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        homogeneity_of_slopes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.ancova.adjusted_means" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        adjusted_means
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.mixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        mixed
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="mixed">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.mixed.MixedResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MixedResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="MixedResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.mixed.MixedResult.summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.mixed.mixed_model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        mixed_model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        selection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="selection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.SelectionResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SelectionResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SelectionResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.SelectionResult.summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.loglik" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        loglik
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.aic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        aic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.bic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.select_model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        select_model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.posthoc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        posthoc
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="posthoc">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.posthoc.adjust_pvalues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        adjust_pvalues
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.posthoc.pairwise_tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pairwise_tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.posthoc.scheffe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scheffe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.posthoc.games_howell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        games_howell
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.nonparametric" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        nonparametric
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="nonparametric">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.nonparametric.kruskal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        kruskal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.nonparametric.friedman" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        friedman
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.nonparametric.welch_anova" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        welch_anova
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.nonparametric.permutation_anova" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        permutation_anova
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.transform" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        transform
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="transform">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.TransformResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TransformResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="TransformResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.TransformResult.summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.box_cox" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        box_cox
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.inverse_box_cox" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inverse_box_cox
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.yeo_johnson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        yeo_johnson
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.inverse_yeo_johnson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inverse_yeo_johnson
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../power/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Power
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../observational/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observational
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plots
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.glm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        glm
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="glm">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.GLMResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GLMResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="GLMResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.GLMResult.summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.glm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        glm
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.predict_glm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        predict_glm
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.glm_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        glm_residuals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.glm.compare_glm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compare_glm
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.ancova" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ancova
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ancova">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.ancova.ancova" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ancova
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.ancova.homogeneity_of_slopes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        homogeneity_of_slopes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.ancova.adjusted_means" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        adjusted_means
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.mixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        mixed
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="mixed">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.mixed.MixedResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MixedResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="MixedResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.mixed.MixedResult.summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.mixed.mixed_model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        mixed_model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        selection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="selection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.SelectionResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SelectionResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SelectionResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.SelectionResult.summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.loglik" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        loglik
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.aic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        aic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.bic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.selection.select_model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        select_model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.posthoc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        posthoc
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="posthoc">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.posthoc.adjust_pvalues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        adjust_pvalues
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.posthoc.pairwise_tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pairwise_tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.posthoc.scheffe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scheffe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.posthoc.games_howell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        games_howell
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.nonparametric" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        nonparametric
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="nonparametric">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.nonparametric.kruskal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        kruskal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.nonparametric.friedman" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        friedman
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.nonparametric.welch_anova" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        welch_anova
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.nonparametric.permutation_anova" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        permutation_anova
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#doe4all.transform" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        transform
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="transform">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.TransformResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TransformResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="TransformResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.TransformResult.summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.box_cox" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        box_cox
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.inverse_box_cox" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inverse_box_cox
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.yeo_johnson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        yeo_johnson
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doe4all.transform.inverse_yeo_johnson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inverse_yeo_johnson
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="models-and-tests">Models and tests<a class="headerlink" href="#models-and-tests" title="Permanent link">&para;</a></h1>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<h3 id="doe4all.glm" class="doc doc-heading">
+            <code>doe4all.glm</code>
+
+
+<a href="#doe4all.glm" class="headerlink" title="Permanent link">&para;</a></h3>
+
+    <div class="doc doc-contents first">
+
+        <p>Generalized linear models fitted by iteratively reweighted least squares.</p>
+<p>Families: <code>binomial</code> (logit, probit, cloglog), <code>poisson</code> (log, identity, sqrt)
+and <code>gamma</code> (inverse, log, identity).</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h4 id="doe4all.glm.GLMResult" class="doc doc-heading">
+            <code>GLMResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#doe4all.glm.GLMResult" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Fitted generalized linear model.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="doe4all.glm.GLMResult.summary" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">summary</span><span class="p">(</span><span class="n">digits</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span></code>
+
+<a href="#doe4all.glm.GLMResult.summary" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Readable text summary of this result (<code>str(result)</code> is the same).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.glm.glm" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">glm</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">formula</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="s1">'binomial'</span><span class="p">,</span> <span class="n">link</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">estimate_dispersion</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_iter</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span></code>
+
+<a href="#doe4all.glm.glm" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Fit <code>response ~ formula</code> as a GLM.</p>
+<p><code>response</code> is 0/1 (or a proportion with <code>weights</code> = number of trials) for
+<code>binomial</code>, non-negative counts for <code>poisson</code> and positive values for
+<code>gamma</code>. <code>weights</code> and <code>offset</code> may be column names or arrays.
+The dispersion is fixed at 1 for binomial and Poisson, and estimated from the
+Pearson statistic for gamma, unless <code>estimate_dispersion</code> says otherwise.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.glm.predict_glm" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">predict_glm</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">newdata</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s1">'response'</span><span class="p">)</span></code>
+
+<a href="#doe4all.glm.predict_glm" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Predict from a fitted GLM: <code>kind</code> is <code>"response"</code> (mean) or <code>"link"</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.glm.glm_residuals" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">glm_residuals</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s1">'deviance'</span><span class="p">)</span></code>
+
+<a href="#doe4all.glm.glm_residuals" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Residuals: <code>"deviance"</code>, <code>"pearson"</code> or <code>"response"</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.glm.compare_glm" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">compare_glm</span><span class="p">(</span><span class="n">reduced</span><span class="p">,</span> <span class="n">full</span><span class="p">)</span></code>
+
+<a href="#doe4all.glm.compare_glm" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Deviance test of a nested <code>reduced</code> model against <code>full</code>.</p>
+<p>Uses a chi-square test when the dispersion is fixed and an F test when it is
+estimated.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h3 id="doe4all.ancova" class="doc doc-heading">
+            <code>doe4all.ancova</code>
+
+
+<a href="#doe4all.ancova" class="headerlink" title="Permanent link">&para;</a></h3>
+
+    <div class="doc doc-contents first">
+
+        <p>Analysis of covariance: adjusted ANOVA, adjusted means and slope homogeneity.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.ancova.ancova" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">ancova</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factors</span><span class="p">,</span> <span class="n">covariates</span><span class="p">,</span> <span class="n">typ</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">max_order</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></code>
+
+<a href="#doe4all.ancova.ancova" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>ANCOVA table: factor effects adjusted for the covariates.</p>
+<p><code>typ</code> selects Type II or Type III sums of squares (default 3). The model
+has common slopes: covariates enter as main effects. Use
+:func:<code>homogeneity_of_slopes</code> to test that assumption.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.ancova.homogeneity_of_slopes" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">homogeneity_of_slopes</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="n">covariates</span><span class="p">)</span></code>
+
+<a href="#doe4all.ancova.homogeneity_of_slopes" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Test that the covariate slopes are equal across the levels of <code>factor</code>.</p>
+<p>Fits the model with factor-by-covariate interactions and returns the F test
+for each interaction. A small p-value means the slopes differ and a standard
+ANCOVA is not appropriate.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.ancova.adjusted_means" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">adjusted_means</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="n">covariates</span><span class="p">)</span></code>
+
+<a href="#doe4all.ancova.adjusted_means" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Least-squares means of each factor level at the average covariate values.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h3 id="doe4all.mixed" class="doc doc-heading">
+            <code>doe4all.mixed</code>
+
+
+<a href="#doe4all.mixed" class="headerlink" title="Permanent link">&para;</a></h3>
+
+    <div class="doc doc-contents first">
+
+        <p>Linear mixed models with random intercepts, fitted by REML.</p>
+<p>Intended for designs such as split-plots, repeated measures and random blocks.
+The covariance matrix is dense, so the implementation suits up to a few
+thousand rows.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h4 id="doe4all.mixed.MixedResult" class="doc doc-heading">
+            <code>MixedResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#doe4all.mixed.MixedResult" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Fitted random-intercept model.</p>
+<p><code>fixed_effects</code> has estimate, std_error, z and p_value (normal approximation).
+<code>variance_components</code> holds one variance per random factor plus <code>Residual</code>.
+<code>reml_deviance</code> is -2 times the restricted log-likelihood, up to a constant.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="doe4all.mixed.MixedResult.summary" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">summary</span><span class="p">(</span><span class="n">digits</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span></code>
+
+<a href="#doe4all.mixed.MixedResult.summary" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Readable text summary of this result (<code>str(result)</code> is the same).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.mixed.mixed_model" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">mixed_model</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">fixed</span><span class="p">,</span> <span class="n">random</span><span class="p">)</span></code>
+
+<a href="#doe4all.mixed.mixed_model" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Fit <code>response ~ fixed</code> with an independent random intercept per column in <code>random</code>.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h3 id="doe4all.selection" class="doc doc-heading">
+            <code>doe4all.selection</code>
+
+
+<a href="#doe4all.selection" class="headerlink" title="Permanent link">&para;</a></h3>
+
+    <div class="doc doc-contents first">
+
+        <p>Information criteria and hierarchical model selection for factorial designs.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h4 id="doe4all.selection.SelectionResult" class="doc doc-heading">
+            <code>SelectionResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#doe4all.selection.SelectionResult" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Chosen terms, the path of steps taken, and the final fit.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="doe4all.selection.SelectionResult.summary" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">summary</span><span class="p">(</span><span class="n">digits</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span></code>
+
+<a href="#doe4all.selection.SelectionResult.summary" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Readable text summary of this result (<code>str(result)</code> is the same).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.selection.loglik" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">loglik</span><span class="p">(</span><span class="n">fit_result</span><span class="p">)</span></code>
+
+<a href="#doe4all.selection.loglik" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Gaussian log-likelihood at the least-squares fit.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.selection.aic" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">aic</span><span class="p">(</span><span class="n">fit_result</span><span class="p">)</span></code>
+
+<a href="#doe4all.selection.aic" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Akaike information criterion (the error variance counts as a parameter).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.selection.bic" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">bic</span><span class="p">(</span><span class="n">fit_result</span><span class="p">)</span></code>
+
+<a href="#doe4all.selection.bic" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Bayesian information criterion.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.selection.select_model" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">select_model</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factors</span><span class="p">,</span> <span class="n">max_order</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="s1">'backward'</span><span class="p">,</span> <span class="n">criterion</span><span class="o">=</span><span class="s1">'aic'</span><span class="p">,</span> <span class="n">alpha_in</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">alpha_out</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">hierarchy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">min_resid_df</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span></code>
+
+<a href="#doe4all.selection.select_model" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Stepwise selection of main effects and interactions.</p>
+<p><code>direction</code> is <code>"backward"</code>, <code>"forward"</code> or <code>"both"</code>. <code>criterion</code> is
+<code>"aic"</code>, <code>"bic"</code> or <code>"pvalue"</code> (partial F tests with <code>alpha_in</code> /
+<code>alpha_out</code>). With <code>hierarchy=True</code> an interaction is only added when all
+its lower-order parents are in the model, and a term is only dropped when no
+remaining term contains it. Factors must be numeric (for example coded -1/+1).</p>
+<p>Models with fewer than <code>min_resid_df</code> residual degrees of freedom are never
+chosen: near saturation the likelihood criteria reward any extra term, so the
+search would otherwise keep adding noise. Terms that are exactly aliased with
+the current model (for example in a fold-over design) cannot be added.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h3 id="doe4all.posthoc" class="doc doc-heading">
+            <code>doe4all.posthoc</code>
+
+
+<a href="#doe4all.posthoc" class="headerlink" title="Permanent link">&para;</a></h3>
+
+    <div class="doc doc-contents first">
+
+        <p>Multiple comparison procedures and p-value adjustments.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.posthoc.adjust_pvalues" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">adjust_pvalues</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'holm'</span><span class="p">)</span></code>
+
+<a href="#doe4all.posthoc.adjust_pvalues" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Adjust p-values for multiple testing.</p>
+<p><code>method</code> is one of <code>"bonferroni"</code>, <code>"holm"</code>, <code>"hochberg"</code> (family-wise
+error control) or <code>"bh"</code>, <code>"by"</code> (false discovery rate). Results are in
+the order of the input and capped at 1.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.posthoc.pairwise_tests" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">pairwise_tests</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'holm'</span><span class="p">,</span> <span class="n">equal_var</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+
+<a href="#doe4all.posthoc.pairwise_tests" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Pairwise t tests between all levels with adjusted p-values.</p>
+<p><code>equal_var=False</code> (default) uses Welch's test.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.posthoc.scheffe" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">scheffe</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span></code>
+
+<a href="#doe4all.posthoc.scheffe" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Scheffe pairwise comparisons using the pooled error variance.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.posthoc.games_howell" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">games_howell</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span></code>
+
+<a href="#doe4all.posthoc.games_howell" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Games-Howell pairwise comparisons, which do not assume equal variances.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h3 id="doe4all.nonparametric" class="doc doc-heading">
+            <code>doe4all.nonparametric</code>
+
+
+<a href="#doe4all.nonparametric" class="headerlink" title="Permanent link">&para;</a></h3>
+
+    <div class="doc doc-contents first">
+
+        <p>Nonparametric and heteroscedasticity-robust tests for designed experiments.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.nonparametric.kruskal" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">kruskal</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factor</span><span class="p">)</span></code>
+
+<a href="#doe4all.nonparametric.kruskal" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Kruskal-Wallis rank test across the levels of <code>factor</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.nonparametric.friedman" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">friedman</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">treatment</span><span class="p">,</span> <span class="n">block</span><span class="p">)</span></code>
+
+<a href="#doe4all.nonparametric.friedman" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Friedman test for a complete block design (one value per block and treatment).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.nonparametric.welch_anova" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">welch_anova</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factor</span><span class="p">)</span></code>
+
+<a href="#doe4all.nonparametric.welch_anova" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Welch's one-way ANOVA, which does not assume equal variances.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.nonparametric.permutation_anova" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">permutation_anova</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">response</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="n">n_perm</span><span class="o">=</span><span class="mi">9999</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+<a href="#doe4all.nonparametric.permutation_anova" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>One-way randomization test using the ANOVA F statistic.</p>
+<p>The p-value is <code>(1 + #{F* &gt;= F}) / (n_perm + 1)</code>, which is valid under
+random assignment of units to levels and never exactly zero.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h3 id="doe4all.transform" class="doc doc-heading">
+            <code>doe4all.transform</code>
+
+
+<a href="#doe4all.transform" class="headerlink" title="Permanent link">&para;</a></h3>
+
+    <div class="doc doc-contents first">
+
+        <p>Power transformations of the response: Box-Cox and Yeo-Johnson.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h4 id="doe4all.transform.TransformResult" class="doc doc-heading">
+            <code>TransformResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#doe4all.transform.TransformResult" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Transformed values, the lambda used and its confidence interval (if any).</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="doe4all.transform.TransformResult.summary" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">summary</span><span class="p">(</span><span class="n">digits</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span></code>
+
+<a href="#doe4all.transform.TransformResult.summary" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Readable text summary of this result (<code>str(result)</code> is the same).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.transform.box_cox" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">box_cox</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">lmbda</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span></code>
+
+<a href="#doe4all.transform.box_cox" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Box-Cox transformation of strictly positive data.</p>
+<p>When <code>lmbda</code> is None it is estimated by maximum likelihood and a
+<code>1 - alpha</code> profile-likelihood confidence interval is returned.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.transform.inverse_box_cox" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">inverse_box_cox</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">lmbda</span><span class="p">)</span></code>
+
+<a href="#doe4all.transform.inverse_box_cox" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Invert :func:<code>box_cox</code> for a given <code>lmbda</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.transform.yeo_johnson" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">yeo_johnson</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">lmbda</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span></code>
+
+<a href="#doe4all.transform.yeo_johnson" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Yeo-Johnson transformation, valid for any real data.</p>
+<p>When <code>lmbda</code> is None it is estimated by maximum likelihood and a
+<code>1 - alpha</code> profile-likelihood interval is computed on [-10, 10]. A bound
+that falls outside that range is reported as NaN.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="doe4all.transform.inverse_yeo_johnson" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">inverse_yeo_johnson</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">lmbda</span><span class="p">)</span></code>
+
+<a href="#doe4all.transform.inverse_yeo_johnson" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Invert :func:<code>yeo_johnson</code> for a given <code>lmbda</code>.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  <script data-mkdocs-jupyter-mathjax="{&quot;url&quot;: &quot;https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js&quot;, &quot;version&quot;: 4}">
+/* Shared by full pages and Material's instant navigation. */
+(() => {
+  const config = JSON.parse(document.currentScript.dataset.mkdocsJupyterMathjax);
+  if (window.mkdocsJupyterMathJax) return;
+
+  let loading;
+  let queue = Promise.resolve();
+  let previous = [];
+
+  const ready = async () => {
+    if (!loading) {
+      loading = (async () => {
+        let math = window.MathJax;
+        if (!math?.typesetPromise) {
+          const url = new URL(config.url, document.baseURI).href;
+          const existing = Array.from(document.scripts).find(script =>
+            script.src && (script.src === url || script.id === 'MathJax-script' ||
+              (/mathjax/i.test(script.src) &&
+               /\/(?:MathJax|latest|(?:tex|mml)(?:-mml)?-(?:chtml|svg))\.js(?:[?#]|$)/i.test(script.src))));
+          if (existing) {
+            if (!math?.startup?.promise) {
+              await new Promise((resolve, reject) => {
+                existing.addEventListener('load', resolve, { once: true });
+                existing.addEventListener('error', reject, { once: true });
+              });
+            }
+          } else {
+            // Keep site macros, delimiters and startup hooks when supplied.
+            const options = math || {};
+            window.MathJax = {
+              ...options,
+              loader: {
+                ...options.loader,
+                load: Array.from(new Set(['ui/safe', ...(options.loader?.load || [])]))
+              },
+              startup: { typeset: false, ...options.startup },
+              tex: {
+                tags: 'ams',
+                useLabelIds: true,
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true,
+                ...options.tex
+              }
+            };
+            await new Promise((resolve, reject) => {
+              const script = document.createElement('script');
+              script.src = config.url;
+              script.id = 'MathJax-script';
+              script.async = true;
+              script.onload = resolve;
+              script.onerror = reject;
+              document.head.appendChild(script);
+            });
+          }
+        }
+        math = window.MathJax;
+        await math.startup.promise;
+        return math;
+      })();
+    }
+    const math = await loading;
+    // A site owner can extend the v3 queue again on each navigation.
+    await math.startup.promise;
+    return math;
+  };
+
+  const unrendered = node => {
+    if (node.matches('mjx-container')) return [];
+    if (!node.querySelector('mjx-container')) return [node];
+    // In v3, scanning generated assistive MathML again produces nested output.
+    return Array.from(node.children).flatMap(unrendered);
+  };
+
+  const refresh = () => {
+    // A separate chain also serializes v3, without changing v4's startup promise.
+    queue = queue.then(async () => {
+      const notebooks = Array.from(document.querySelectorAll('.jupyter-wrapper'));
+      if (!notebooks.length && !previous.length) return;
+      if (notebooks.length === previous.length &&
+          notebooks.every((node, index) => node === previous[index])) return;
+      const math = await ready();
+      if (previous.length) {
+        math.typesetClear(previous);
+        math.texReset();
+      }
+      previous = notebooks.filter(node => node.isConnected);
+      const pending = previous.flatMap(unrendered);
+      if (pending.length) await math.typesetPromise(pending);
+    }).catch(error => console.error('mkdocs-jupyter: MathJax rendering failed', error));
+    return queue;
+  };
+
+  window.mkdocsJupyterMathJax = { refresh };
+  const start = () => {
+    if (typeof document$ !== 'undefined') document$.subscribe(refresh);
+    else refresh();
+  };
+  // Theme bundles and user-provided MathJax scripts can follow notebook content.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else start();
+})();
+
+</script>
+</body>
+</html>
