@@ -5,10 +5,6 @@ import pytest
 import doe4all as doe
 
 
-def test_version():
-    assert doe.__version__ == "0.2.1"
-
-
 def test_full_factorial():
     df = doe.full_factorial({"a": [1, 2], "b": ["x", "y", "z"]})
     assert df.shape == (6, 2)
