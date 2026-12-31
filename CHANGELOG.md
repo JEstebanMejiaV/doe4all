@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.9]
+
+### Added
+
+- Planning validation and benchmarks with `validate_plans`, `benchmark_planning`.
+
 ## [0.7.8]
 
 ### Added

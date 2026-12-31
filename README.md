@@ -35,7 +35,7 @@ pip install "doe4all[plots]"   # adds matplotlib plots
 Python 3.10 or later is supported. The project is currently **alpha software**: the API
 may change before `1.0.0`, and compatibility changes are recorded in the
 [change log](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md).
-The current version is `0.7.8`. The examples below use the conventional alias `import doe4all as doe`.
+The current version is `0.7.9`. The examples below use the conventional alias `import doe4all as doe`.
 
 
 
@@ -193,6 +193,38 @@ The best affordable power is 34.74% with 12 parts. Reaching 80% requires
 34 parts at a cost of 950, an increase of 550 over the limit. See the
 [power guide](https://jestebanmejiav.github.io/doe4all/power/) for losses,
 batch effects, break-even volume and measurement options.
+
+### From a budget limit to an independent check
+
+Use the chosen run count in a new comparison and validate it with a fresh seed.
+Review the loss and noise scenarios before treating the baseline size as sufficient.
+
+```python
+rates = doe.PlanCosts(preparation=100, per_run=25)
+search = doe.optimize_budget(budget=400, minimum_effect=1, sigma=1, costs=rates)
+target = search.cheapest_target
+candidate = doe.compare_plans(
+    [int(target.required_runs)], minimum_effect=1, sigma=1, assignment_unit="part",
+    costs=rates, budget=target.required_cost, seed=42, n_sim=1000,
+    benefit=doe.UnitBenefit(margin_per_unit=2, volume=300, horizon=3),
+)
+checks = doe.validate_plans(candidate, seed=123, n_sim=10000)
+print(checks[["scenario", "rejection_rate", "mc_low", "mc_high", "issues"]])
+print(doe.investment_analysis(candidate, prior_benefit=.6, implementation_cost=100))
+print(doe.create_planning_report(candidate).interpretation.summary())
+```
+
+| Planning question | Guide |
+| --- | --- |
+| Which run and reading counts fit the budget? | [Budget optimization](docs/budget.md) |
+| What happens when losses and noise rise together? | [Sensitivity and plots](docs/sensitivity.md) |
+| Can this particular design detect an interaction? | [Design power](docs/design_power.md) |
+| Can a custom closeout test run until Monte Carlo uncertainty is small enough? | [Adaptive simulation](docs/adaptive.md) |
+| Is another operator or a gauge upgrade worth the cost? | [Measurement](docs/measurement.md) |
+| What is the expected return after implementation costs? | [Investment](docs/returns.md) |
+| What if the true effect and variation are uncertain? | [Assurance](docs/assurance.md) |
+| How can the team review assumptions and limitations? | [Planning reports](docs/planning_report.md) |
+| Does the chosen design pass an independent check? | [Validation](docs/validation.md) |
 
 ## Report the same calculation
 
