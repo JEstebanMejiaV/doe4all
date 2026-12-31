@@ -7,7 +7,7 @@ known.
 ```python
 import numpy as np
 import pandas as pd
-import doe4all as d
+import doe4all as doe
 
 rng = np.random.default_rng(42)
 n = 3000
@@ -27,12 +27,12 @@ treatment indicator. The propensity model fits logistic regression with an
 L2 penalty on slopes. A failed or non-finite fit raises `ValueError`.
 
 ```python
-ps = d.propensity_scores(X, treated)
-print(d.balance_table(X, treated))
+ps = doe.propensity_scores(X, treated)
+print(doe.balance_table(X, treated))
 
 bounded = np.clip(ps, 0.01, 0.99)  # same limits as ate_ipw
 weights = np.where(treated == 1, 1 / bounded, 1 / (1 - bounded))
-print(d.balance_table(X, treated, weights))
+print(doe.balance_table(X, treated, weights))
 ```
 
 The standardized mean difference (SMD) divides the treated minus control
@@ -56,11 +56,11 @@ treatment and outcome. Check overlap in the covariates as well as in the
 propensity scores. Good observed balance alone cannot verify these assumptions.
 
 ```python
-print("IPW:         ", round(d.ate_ipw(y, treated, ps), 2))
-print("AIPW:        ", round(d.ate_aipw(y, X, treated, ps), 2))
-print("Stratified:  ", round(d.ate_stratified(y, treated, ps, n_strata=10), 2))
+print("IPW:         ", round(doe.ate_ipw(y, treated, ps), 2))
+print("AIPW:        ", round(doe.ate_aipw(y, X, treated, ps), 2))
+print("Stratified:  ", round(doe.ate_stratified(y, treated, ps, n_strata=10), 2))
 
-pairs = d.match_nearest(ps, treated, caliper=0.02)
+pairs = doe.match_nearest(ps, treated, caliper=0.02)
 print(len(pairs), "of", treated.sum(), "treated units matched")
 print(pairs["control_idx"].nunique(), "distinct controls")
 ```
@@ -85,9 +85,9 @@ Passing a vector of scores instead would keep those scores fixed.
 
 ```python
 def refit_ipw(y, X, t):
-    return d.ate_ipw(y, t, d.propensity_scores(X, t))
+    return doe.ate_ipw(y, t, doe.propensity_scores(X, t))
 
-low, high = d.bootstrap_ci(
+low, high = doe.bootstrap_ci(
     refit_ipw, y, X, treated, n_boot=200, seed=1
 )
 print(round(low, 2), round(high, 2))
@@ -109,5 +109,5 @@ panel["outcome"] = (
     5 + 1.0 * panel["treated"] + 0.5 * panel["post"]
     + 2.0 * panel["treated"] * panel["post"] + rng.normal(size=400)
 )
-print(round(d.diff_in_diff(panel, "outcome", "treated", "post"), 2))
+print(round(doe.diff_in_diff(panel, "outcome", "treated", "post"), 2))
 ```

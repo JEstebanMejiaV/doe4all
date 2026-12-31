@@ -15,6 +15,22 @@ from doe4all import _tables
 from doe4all._formula import build_model_matrix
 from doe4all._validate import check_dataframe, check_int
 
+_DEFAULT_METADATA_COLUMNS = {
+    "run",
+    "replicate",
+    "order",
+    "stage",
+    "id",
+    "unit",
+    "block",
+    "whole_plot",
+    "plot",
+    "row",
+    "col",
+    "batch",
+    "lot",
+}
+
 
 def _rng(seed):
     return np.random.default_rng(seed)
@@ -38,6 +54,28 @@ def full_factorial(levels: Mapping[str, Sequence], replicates: int = 1) -> pd.Da
             raise ValueError(f"factor {name!r} has no levels")
     rows = list(itertools.product(*levels.values())) * replicates
     return pd.DataFrame(rows, columns=list(levels))
+
+
+def randomized_factorial(
+    levels: Mapping[str, Sequence],
+    replicates: int = 1,
+    seed: int | None = None,
+) -> pd.DataFrame:
+    """Randomized full factorial with labeled independent replicates.
+
+    Every combination in ``levels`` appears ``replicates`` times. The
+    ``replicate`` column identifies the planned independent run for each
+    combination, and ``run`` records the randomized execution order.
+    """
+    check_int("replicates", replicates, 1)
+    base = full_factorial(levels)
+    out = pd.concat(
+        [base.assign(replicate=i) for i in range(1, replicates + 1)],
+        ignore_index=True,
+    )
+    out = out.iloc[_rng(seed).permutation(len(out))].reset_index(drop=True)
+    out.insert(0, "run", np.arange(1, len(out) + 1))
+    return out
 
 
 def _parse_generators(generators: str):
@@ -499,14 +537,23 @@ class DesignReport:
         return self.summary()
 
 
-def evaluate_design(design: pd.DataFrame, formula: str | None = None) -> DesignReport:
+def evaluate_design(
+    design: pd.DataFrame,
+    formula: str | None = None,
+    exclude: Sequence[str] | None = None,
+) -> DesignReport:
     """Run count, largest absolute column correlation and D-efficiency.
 
     Without ``formula`` the efficiency is computed for an intercept plus main
-    effects model.
+    effects model. Known run-sheet metadata such as ``run`` and ``replicate``
+    are excluded from the default numeric-factor diagnostics. Pass ``exclude``
+    to add project-specific identifiers, or supply an explicit ``formula``.
     """
     check_dataframe("design", design)
-    num = design.select_dtypes("number")
+    excluded = set(_DEFAULT_METADATA_COLUMNS if exclude is None else exclude)
+    num = design.select_dtypes("number").drop(
+        columns=[c for c in design.columns if c in excluded], errors="ignore"
+    )
     keep = num.loc[:, num.nunique() > 1]
     if keep.shape[1] >= 2:
         corr = np.corrcoef(keep.to_numpy(float), rowvar=False)

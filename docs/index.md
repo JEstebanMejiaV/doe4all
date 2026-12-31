@@ -41,10 +41,10 @@ experiment (here the responses are simulated), and analyze it.
 
 ```python
 import numpy as np
-import doe4all as d
+import doe4all as doe
 
-design = d.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1]}, replicates=2)
-runs = d.randomize(design, seed=1)
+design = doe.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1]}, replicates=2)
+runs = doe.randomize(design, seed=1)
 
 rng = np.random.default_rng(1)
 runs["y"] = (
@@ -52,17 +52,17 @@ runs["y"] = (
     + rng.normal(scale=0.5, size=len(runs))
 )
 
-table = d.anova(runs, "y", ["A", "B", "C"])
-print(d.summary(table))
+table = doe.anova(runs, "y", ["A", "B", "C"])
+print(doe.summary(table))
 ```
 
 The `summary` function prints any result as an aligned table. Result objects also
 have a `.summary()` method, and `str(result)` gives the same text:
 
 ```python
-fit = d.fit(runs, "y", "A + B + A:B")
+fit = doe.fit(runs, "y", "A + B + A:B")
 print(fit.summary())
-print(d.conf_int(fit))
+print(doe.conf_int(fit))
 ```
 
 ```text

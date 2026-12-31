@@ -381,7 +381,7 @@ def lenth(effects: pd.Series, alpha: float = 0.05) -> LenthResult:
     s0 = 1.5 * float(np.median(a))
     trimmed = a[a < 2.5 * s0]
     pse = 1.5 * float(np.median(trimmed)) if len(trimmed) else 0.0
-    if pse <= np.finfo(float).tiny:
+    if pse == 0.0:
         warnings.warn(
             "Lenth's pseudo standard error is zero. Screening is unavailable.",
             stacklevel=2,

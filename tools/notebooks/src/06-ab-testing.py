@@ -39,7 +39,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-import doe4all as d
+import doe4all as doe
 
 plt.rcParams.update(
     {"figure.figsize": (7, 4), "figure.dpi": 100, "axes.grid": True, "grid.alpha": 0.3}
@@ -58,7 +58,7 @@ rng = np.random.default_rng(10)
 #
 # Start with one control and **one** variant. We simulate conversion rates of 4.0 %
 # and 4.4 % and use a two-sided chi-square test at 5 %, pooling all devices.
-# `d.simulate_power` takes a function that simulates one study and returns its p-value.
+# `doe.simulate_power` takes a function that simulates one study and returns its p-value.
 # This example illustrates the method. The actual three-page experiment below has
 # a different decision rule and needs a separate calculation.
 
@@ -74,7 +74,7 @@ def one_test(rng, n):
 
 
 sizes = [10_000, 20_000, 30_000, 40_000, 50_000, 60_000]
-results = [d.simulate_power(lambda g, n=n: one_test(g, n), n_sim=400, seed=1) for n in sizes]
+results = [doe.simulate_power(lambda g, n=n: one_test(g, n), n_sim=400, seed=1) for n in sizes]
 pd.DataFrame(
     {
         "visitors per arm": sizes,
@@ -136,11 +136,11 @@ def generate_counts(g, rates):
 
 
 def analyze(data):
-    fit = d.glm(data, "rate", "variant + device", family="binomial", weights="visitors")
+    fit = doe.glm(data, "rate", "variant + device", family="binomial", weights="visitors")
     if not fit.converged:
         raise ValueError("The device-adjusted model did not converge")
     raw = fit.coefficients.loc[terms, "p_value"].to_numpy()
-    return fit, d.adjust_pvalues(raw, method="holm")
+    return fit, doe.adjust_pvalues(raw, method="holm")
 
 
 null = {(v, dev): true_rate[("A_control", dev)] for v in variants for dev in devices}
@@ -252,10 +252,10 @@ fig.tight_layout()
 # differently on each device, using a deviance (likelihood-ratio) test.
 
 # %%
-full = d.glm(cells, "rate", "variant * device", family="binomial", weights="visitors")
+full = doe.glm(cells, "rate", "variant * device", family="binomial", weights="visitors")
 if not full.converged:
     raise ValueError("The interaction model did not converge")
-d.compare_glm(model, full)
+doe.compare_glm(model, full)
 
 # %% [markdown]
 # The global test (p about 0.01) suggests that at least one odds ratio varies by
@@ -318,7 +318,7 @@ fig.tight_layout()
 # ## Pitfalls to avoid
 #
 # - **Stopping early because it "looks significant".** See the previous section.
-# - **Ignoring multiple variants.** Correct the p-values (`d.adjust_pvalues`).
+# - **Ignoring multiple variants.** Correct the p-values (`doe.adjust_pvalues`).
 # - **Reporting only the average.** Segment effects can reverse the conclusion.
 # - **Naming the control so it is not the reference level.** The coefficients would compare
 #   against the wrong baseline.

@@ -40,7 +40,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import doe4all as d
+import doe4all as doe
 
 plt.rcParams.update(
     {"figure.figsize": (7, 4), "figure.dpi": 100, "axes.grid": True, "grid.alpha": 0.3}
@@ -116,7 +116,7 @@ fig.tight_layout()
 # 1, which turns the model for the count into a model for the **rate per hour**.
 
 # %%
-poisson = d.glm(
+poisson = doe.glm(
     shifts, "defects", "line + shift + supplier + speed", family="poisson", offset="log_hours"
 )
 print(poisson.summary())
@@ -142,12 +142,12 @@ rate_ratios.drop("Intercept").round(2).to_frame()
 # too optimistic.
 
 # %%
-pearson = d.glm_residuals(poisson, "pearson")
+pearson = doe.glm_residuals(poisson, "pearson")
 dispersion = float((pearson**2).sum() / poisson.df_resid)
 print(f"dispersion (Pearson chi-square / df): {dispersion:.2f}")
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-axes[0].scatter(poisson.fitted, d.glm_residuals(poisson, "deviance"), s=15, alpha=0.6)
+axes[0].scatter(poisson.fitted, doe.glm_residuals(poisson, "deviance"), s=15, alpha=0.6)
 axes[0].axhline(0, color="k", lw=0.8)
 axes[0].axhline(2, color="red", ls="--")
 axes[0].axhline(-2, color="red", ls="--")
@@ -169,7 +169,7 @@ fig.tight_layout()
 # inflates the standard errors accordingly (a *quasi-Poisson* fit).
 
 # %%
-quasi = d.glm(
+quasi = doe.glm(
     shifts, "defects", "line + shift + supplier + speed",
     family="poisson", offset="log_hours", estimate_dispersion=True,
 )
@@ -211,11 +211,11 @@ fig.tight_layout()
 # F test.
 
 # %%
-without_supplier = d.glm(
+without_supplier = doe.glm(
     shifts, "defects", "line + shift + speed",
     family="poisson", offset="log_hours", estimate_dispersion=True,
 )
-d.compare_glm(without_supplier, quasi)
+doe.compare_glm(without_supplier, quasi)
 
 # %% [markdown]
 # Dropping the supplier worsens the fit significantly: it should stay. Conclusion for the
@@ -270,7 +270,7 @@ mean_hours = np.exp(
 )
 repairs["hours"] = rng.gamma(shape=3.0, scale=mean_hours / 3.0)
 
-gamma = d.glm(repairs, "hours", "fault + technician_years", family="gamma", link="log")
+gamma = doe.glm(repairs, "hours", "fault + technician_years", family="gamma", link="log")
 print(gamma.summary())
 
 # %%
@@ -293,7 +293,7 @@ for fault, color in colors.items():
 curve_frame = pd.concat(
     [pd.DataFrame({"fault": f, "technician_years": grid}) for f in colors], ignore_index=True
 )
-curve_frame["expected"] = d.predict_glm(gamma, curve_frame)
+curve_frame["expected"] = doe.predict_glm(gamma, curve_frame)
 for fault, color in colors.items():
     c = curve_frame[curve_frame["fault"] == fault]
     axes[0].plot(c["technician_years"], c["expected"], color=color, lw=2.5, label=fault)
@@ -321,7 +321,7 @@ fig.tight_layout()
 cases = pd.DataFrame(
     {"fault": ["mechanical", "mechanical", "software"], "technician_years": [2.0, 12.0, 5.0]}
 )
-cases["expected_hours"] = d.predict_glm(gamma, cases)
+cases["expected_hours"] = doe.predict_glm(gamma, cases)
 cases.round(2)
 
 # %% [markdown]

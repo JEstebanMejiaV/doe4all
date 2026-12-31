@@ -49,7 +49,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-import doe4all as d
+import doe4all as doe
 from doe4all import plots
 
 plt.rcParams.update(
@@ -121,7 +121,7 @@ fig.tight_layout()
 # Now the formal analysis.
 
 # %%
-grr = d.gauge_rr(study, "diameter", "part", "operator")
+grr = doe.gauge_rr(study, "diameter", "part", "operator")
 print(grr.summary())
 
 # %% [markdown]
@@ -168,7 +168,7 @@ fig.tight_layout()
 # %%
 production = rng.normal(10.015, 0.021, 100)  # slightly off-center
 lsl, usl = 9.90, 10.10
-cap = d.capability(production, lsl=lsl, usl=usl)
+cap = doe.capability(production, lsl=lsl, usl=usl)
 print(cap.summary())
 
 # %% [markdown]
@@ -225,7 +225,7 @@ fig.tight_layout()
 # %%
 centered = production - production.mean() + 10.00
 print("Cpk now     :", round(cap.cpk, 2))
-print("Cpk centered:", round(d.capability(centered, lsl, usl).cpk, 2))
+print("Cpk centered:", round(doe.capability(centered, lsl, usl).cpk, 2))
 
 # %% [markdown]
 # Centering the process (moving the mean to 10.00) would raise Cpk to match Cp, about
@@ -275,5 +275,5 @@ print(f"Pp of the process alone: {pp_true:.2f}")
 #
 # 1. Increase the repeatability noise from 0.004 to 0.015. How do %StudyVar and ndc change?
 # 2. Set `operator_bias` to zero: does the `operator` ANOVA effect disappear?
-# 3. Use `d.capability(production, lsl, usl, subgroup_size=5)` and compare Cp with the
+# 3. Use `doe.capability(production, lsl, usl, subgroup_size=5)` and compare Cp with the
 #    individual-values version.
