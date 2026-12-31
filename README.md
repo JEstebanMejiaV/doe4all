@@ -35,7 +35,7 @@ pip install "doe4all[plots]"   # adds matplotlib plots
 Python 3.10 or later is supported. The project is currently **alpha software**: the API
 may change before `1.0.0`, and compatibility changes are recorded in the
 [change log](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md).
-The current release is `0.6.0`. The examples below use the conventional alias `import doe4all as doe`.
+The current version is `0.7.0`. The examples below use the conventional alias `import doe4all as doe`.
 
 
 
@@ -172,6 +172,28 @@ time would have missed this.
 The [design guide](https://jestebanmejiav.github.io/doe4all/design/) and the
 [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) explain each step.
 
+## Can the budget detect the improvement?
+
+For a two-group comparison, suppose one extra unit of strength matters, the
+standard deviation is one unit and each part is assigned independently.
+
+```python
+import doe4all as doe
+
+plans = doe.compare_plans(
+    [8, 12, 16], minimum_effect=1, sigma=1, assignment_unit="part",
+    costs=doe.PlanCosts(preparation=100, per_run=25), budget=400,
+    alpha=0.05, target_power=0.80, n_sim=10000, seed=42,
+)
+print(plans.summary())
+```
+
+The three plans cost 300, 400 and 500. Only the first two fit the budget.
+The best affordable power is 34.74% with 12 parts. Reaching 80% requires
+34 parts at a cost of 950, an increase of 550 over the limit. See the
+[power guide](https://jestebanmejiav.github.io/doe4all/power/) for losses,
+batch effects, break-even volume and measurement options.
+
 ## Report the same calculation
 
 The report layer reuses one audit, model, ANOVA table and interpretation across
@@ -194,7 +216,10 @@ report = doe.build_report(
 report.to_markdown("report.md")
 report.to_html("report.html")
 report.to_pdf("report.pdf")
-report.to_excel("report.xlsx")
+try:
+    report.to_excel("report.xlsx")
+except ImportError:
+    print("Install openpyxl or xlsxwriter for Excel export")
 ```
 
 The report keeps mean confidence intervals separate from prediction intervals for a
@@ -466,6 +491,7 @@ the main API remains focused on technical work.
 | `doe4all.nonparametric` | Kruskal-Wallis, Friedman, Welch ANOVA and permutation ANOVA |
 | `doe4all.transform` | Box-Cox and Yeo-Johnson transformations |
 | `doe4all.power` | Power and sample size for t tests, ANOVA and factorial designs |
+| `doe4all.economics` | Two-group planning, budget limits, sensitivity, net benefit and gauge R&R alternatives |
 | `doe4all.simulation` | Power by simulation for arbitrary designs and models |
 | `doe4all.observational` | Propensity scores, balance, matching, IPW, AIPW and difference-in-differences |
 | `doe4all.glm` | Binomial, Poisson and gamma generalized linear models |
@@ -504,9 +530,9 @@ and in this README, so the examples stay in sync with the code.
   not infer randomization from row order or repair a missing experimental-unit ID.
 - Restricted-design helpers remain experimental; validate their statistical properties
   and process feasibility before using them for costly runs.
-- Power calculations for dependent observations and complex sequential designs are
-  not automatic. Use the validated methods in `doe4all.power` and
-  `doe4all.simulation`, or plan those extensions separately.
+- `compare_plans` assumes equal allocation, Gaussian responses and equal numbers
+  of runs per assignment unit. For other dependence structures or sequential
+  decisions, use `simulate_power` with the intended assignment and analysis.
 - Observational estimates depend on assumptions such as exchangeability, positivity
   and a correctly specified model. Matching or weighting does not prove causality.
 - A design can be statistically valid and still be infeasible in the process. Check
