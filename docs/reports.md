@@ -23,10 +23,7 @@ report = doe.build_report(
 report.to_markdown("report.md")
 report.to_html("report.html")       # self-contained HTML with tables and figures
 report.to_pdf("report.pdf")         # static figures
-try:
-    report.to_excel("report.xlsx")  # data, results and warnings sheets
-except ImportError:
-    print("Install openpyxl or xlsxwriter for Excel export")
+report.to_excel("report.xlsx")      # data, results and warnings sheets
 ```
 
 Markdown and HTML do not require an additional export package. PDF needs matplotlib,
