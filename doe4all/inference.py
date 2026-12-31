@@ -52,7 +52,11 @@ def press(fit_result: FitResult) -> pd.DataFrame:
             "press_residual": press_residual,
             "squared_press_residual": press_residual**2,
         },
-        index=fit_result.data.index,
+        index=(
+            fit_result.row_index
+            if fit_result.row_index is not None
+            else fit_result.data.index
+        ),
     )
 
 
@@ -82,7 +86,7 @@ def cross_validate_by_unit(
             rows.append(
                 {
                     "unit": value,
-                    "row": int(original),
+                    "row": original,
                     "observed": float(observed),
                     "predicted": float(estimate),
                     "error": error,

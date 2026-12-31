@@ -26,6 +26,23 @@ from doe4all.analysis import (
     tukey,
 )
 from doe4all.ancova import adjusted_means, ancova, homogeneity_of_slopes
+from doe4all.audit import (
+    AuditReport,
+    DesignHypothesis,
+    DesignRecognition,
+    DiagnosticIssue,
+    ExperimentAudit,
+    FitAuditReport,
+    audit_experiment,
+    audit_fit,
+    compare_models_by_unit,
+    compare_plan_execution,
+    diagnose_design,
+    experiment_audit,
+    recognize_design,
+    sensitivity_analysis,
+    simulate_process_diagnostics,
+)
 from doe4all.augment import (
     add_axial_points,
     add_center_points,
@@ -74,6 +91,18 @@ from doe4all.inference import (
     cross_validate_by_unit,
     press,
     simple_effects,
+)
+from doe4all.interpretation import (
+    DecisionRule,
+    ExperimentDiagnosis,
+    InterpretationClaim,
+    InterpretationResult,
+    conclusion,
+    diagnose,
+    diagnose_experiment,
+    interpret,
+    interpret_analysis,
+    interpret_model,
 )
 from doe4all.mixed import MixedResult, mixed_model
 from doe4all.mixture import (
@@ -144,7 +173,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.4.2"
+__version__ = "0.5.0"
 
 __all__ = [
     "__version__",
@@ -200,6 +229,31 @@ __all__ = [
     "anova",
     "anova_oneway",
     "AnalysisResult",
+    "AuditReport",
+    "DiagnosticIssue",
+    "DesignHypothesis",
+    "DesignRecognition",
+    "ExperimentAudit",
+    "FitAuditReport",
+    "audit_experiment",
+    "audit_fit",
+    "compare_models_by_unit",
+    "compare_plan_execution",
+    "diagnose_design",
+    "experiment_audit",
+    "recognize_design",
+    "sensitivity_analysis",
+    "simulate_process_diagnostics",
+    "DecisionRule",
+    "ExperimentDiagnosis",
+    "InterpretationClaim",
+    "InterpretationResult",
+    "conclusion",
+    "diagnose",
+    "diagnose_experiment",
+    "interpret",
+    "interpret_analysis",
+    "interpret_model",
     "analyze_experiment",
     "contrast_table",
     "cross_validate_by_unit",
