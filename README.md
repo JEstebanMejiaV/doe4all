@@ -44,6 +44,11 @@ Verify the installed version with:
 python -c "import doe4all; print(doe4all.__version__)"
 ```
 
+```text
+0.4.0
+```
+
+
 ## Everyday questions in 30 seconds
 
 Pass the repeated results of each option as a dictionary:
@@ -195,8 +200,19 @@ report = doe.analyze_experiment(
     randomized_by={"temperature": "run", "pressure": "run"},
     practical_difference=2,
 )
-print(report.comparisons)
-print(report.warnings)
+print(report.comparisons[
+    ["factor", "level1", "level2", "estimate", "lower", "upper", "interpretation"]
+].to_string(index=False))
+print("warnings:", report.warnings)
+```
+
+```text
+     factor  level1  level2  estimate  lower  upper          interpretation
+temperature     150     180    -9.004 -10.106 -7.901  clear_practical_effect
+temperature     150     180     7.885   6.782  8.987  clear_practical_effect
+   pressure      10      20   -12.907 -14.010 -11.805  clear_practical_effect
+   pressure      10      20     3.981   2.878   5.083  clear_practical_effect
+warnings: ()
 ```
 
 The main result is organized as:
