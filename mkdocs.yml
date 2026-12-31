@@ -47,6 +47,7 @@ nav:
       - Investment risk and information value: returns.md
       - Predictive assurance: assurance.md
       - Planning reports and decisions: planning_report.md
+      - Planning validation and benchmarks: validation.md
       - Observational studies: observational.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md

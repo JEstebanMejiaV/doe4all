@@ -216,8 +216,9 @@ from doe4all.transform import (
     inverse_yeo_johnson,
     yeo_johnson,
 )
+from doe4all.validation import benchmark_planning, validate_plans
 
-__version__ = "0.7.8"
+__version__ = "0.7.9"
 
 __all__ = [
     "BudgetOptimization",
@@ -238,6 +239,8 @@ __all__ = [
     "PlanningReport",
     "create_planning_report",
     "interpret_planning",
+    "validate_plans",
+    "benchmark_planning",
     "__version__",
     "DOptimalResult",
     "DesignReport",
