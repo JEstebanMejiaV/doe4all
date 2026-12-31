@@ -67,6 +67,24 @@ Changing one factor while holding the other fixed cannot reveal an interaction.
 A factorial design changes both factors together and keeps the four combinations
 needed to compare the two temperature effects at the two pressures.
 
+```python
+one_factor_at_a_time = d.partially_crossed(
+    {"temperature": [150, 180], "pressure": [10, 20]},
+    [
+        {"temperature": 150, "pressure": 10},
+        {"temperature": 180, "pressure": 10},
+        {"temperature": 180, "pressure": 20},
+    ],
+)
+full_factorial = d.full_factorial(
+    {"temperature": [150, 180], "pressure": [10, 20]}
+)
+print(len(one_factor_at_a_time), len(full_factorial))
+```
+
+The missing fourth cell is exactly the information needed to distinguish a
+pressure-dependent temperature effect from a single main effect.
+
 
 ```python
 pb = d.plackett_burman(7)             # 8 runs, 7 factors

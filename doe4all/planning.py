@@ -670,6 +670,10 @@ def alias_extension(
         "added_runs": len(extended) - len(design),
         "total_runs": len(extended),
         "within_budget": budget is None or len(extended) <= budget,
+        "explanation": (
+            "Separated groups identify effects distinguished by the extension; "
+            "remaining groups still require more runs or a narrower model."
+        ),
         "design": extended,
     }
 
