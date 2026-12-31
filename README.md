@@ -35,7 +35,7 @@ pip install "doe4all[plots]"   # adds matplotlib plots
 Python 3.10 or later is supported. The project is currently **alpha software**: the API
 may change before `1.0.0`, and compatibility changes are recorded in the
 [change log](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md).
-The current version is `0.7.1`. The examples below use the conventional alias `import doe4all as doe`.
+The current version is `0.7.2`. The examples below use the conventional alias `import doe4all as doe`.
 
 
 
