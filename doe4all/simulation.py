@@ -8,9 +8,10 @@ from typing import Callable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import special, stats
 
 from doe4all._formula import build_model_matrix, parse_formula
+from doe4all._linmodel import rank_info
 from doe4all._validate import (
     check_dataframe,
     check_int,
@@ -21,12 +22,18 @@ from doe4all._validate import (
 
 @dataclass(frozen=True)
 class PowerResult:
-    """Simulated power with a Wilson confidence interval for the rejection rate."""
+    """Rejection rate and Wilson interval over all ``n_sim`` attempted studies."""
 
     power: float
     ci: tuple[float, float]
     n_sim: int
     alpha: float
+    n_failed: int = 0
+
+    @property
+    def n_valid(self) -> int:
+        """Number of studies that produced a valid test."""
+        return self.n_sim - self.n_failed
 
     def summary(self, digits: int = 4) -> str:
         """Readable text summary of this result (``str(result)`` is the same)."""
@@ -60,16 +67,20 @@ def simulate_power(
     """Estimate power as the share of simulated studies with p-value <= ``alpha``.
 
     ``simulate`` receives a ``numpy`` random generator, generates one data set,
-    analyzes it, and returns the p-value of the test of interest.
+    analyzes it, and returns a finite p-value in [0, 1]. An invalid value
+    stops the simulation.
     """
     check_int("n_sim", n_sim, 1)
     check_open_unit("alpha", alpha)
     rng = np.random.default_rng(seed)
     hits = 0
-    for _ in range(n_sim):
+    for i in range(n_sim):
         p = float(simulate(rng))
-        if np.isnan(p):
-            raise ValueError("simulate returned NaN")
+        if not 0 <= p <= 1:
+            raise ValueError(
+                f"simulate must return a finite p-value in [0, 1], got {p} "
+                f"on simulation {i + 1}"
+            )
         hits += p <= alpha
     return PowerResult(hits / n_sim, _wilson(hits, n_sim), n_sim, alpha)
 
@@ -101,8 +112,11 @@ def power_design(
     (a mapping from model-matrix column names, such as ``"Intercept"`` or
     ``"A:B"``, to values). ``family`` is ``"gaussian"`` (partial F test, noise
     standard deviation ``sigma``), ``"poisson"`` (log link) or ``"binomial"``
-    (logit link), the last two tested by a likelihood-ratio test. A GLM fit
-    that fails to converge counts as a non-rejection.
+    (logit link), the last two tested by a likelihood-ratio test. The design
+    must have full column rank and positive residual degrees of freedom.
+    Failed GLM comparisons (including either fit failing to converge) count
+    as non-rejections and are reported in ``n_failed``. If all fail, raise
+    ``ValueError`` instead of returning a power estimate.
     """
     check_dataframe("design", design)
     check_int("n_sim", n_sim, 1)
@@ -111,6 +125,8 @@ def power_design(
     if family not in ("gaussian", "poisson", "binomial"):
         raise ValueError("family must be 'gaussian', 'poisson' or 'binomial'")
     tests = [test] if isinstance(test, str) else list(test)
+    if not tests:
+        raise ValueError("test must specify at least one term")
     X_df, owner = build_model_matrix(design, formula)
     missing = [c for c in X_df.columns if c not in coefficients]
     if missing:
@@ -119,28 +135,42 @@ def power_design(
     drop = _columns_of(owner, tests)
     X = X_df.to_numpy(float)
     n, p = X.shape
-    q = int(drop.sum())
+    if (
+        not np.isfinite(X).all()
+        or not np.isfinite(beta).all()
+        or not np.isfinite(sigma)
+    ):
+        raise ValueError("model matrix, coefficients and sigma must be finite")
+    rank, aliased = rank_info(X)
+    if rank < p:
+        names = [X_df.columns[i] for i in aliased]
+        raise ValueError(
+            f"model matrix is rank deficient; aliased effects are not estimable: {names}"
+        )
+    if n <= p:
+        raise ValueError("design has no residual degrees of freedom for this model")
+    # Full column rank guarantees that removing q columns costs exactly q df.
+    df1, df2 = int(drop.sum()), n - p
     eta = X @ beta
+    if not np.isfinite(eta).all():
+        raise ValueError("linear predictor must be finite")
     rng = np.random.default_rng(seed)
 
     if family == "gaussian":
-        if n - p <= 0:
-            raise ValueError("design has no residual degrees of freedom for this model")
 
-        def hat(M):
+        def residual_ss(M, Y):
             Q, _ = np.linalg.qr(M)
-            return Q @ Q.T
+            residuals = Y - Q @ (Q.T @ Y)
+            return (residuals**2).sum(axis=0)
 
         Y = eta[:, None] + sigma * rng.standard_normal((n, n_sim))
-        r_full = Y - hat(X) @ Y
-        r_red = Y - hat(X[:, ~drop]) @ Y if (~drop).any() else Y
-        rank_full = int(np.linalg.matrix_rank(X))
-        rank_red = int(np.linalg.matrix_rank(X[:, ~drop])) if (~drop).any() else 0
-        df1, df2 = rank_full - rank_red, n - rank_full
-        sse_full, sse_red = (r_full**2).sum(axis=0), (r_red**2).sum(axis=0)
+        sse_full = residual_ss(X, Y)
+        sse_red = residual_ss(X[:, ~drop], Y)
         with np.errstate(divide="ignore", invalid="ignore"):
             f = ((sse_red - sse_full) / df1) / (sse_full / df2)
         pv = stats.f.sf(f, df1, df2)
+        if not np.isfinite(pv).all():
+            raise ValueError("partial F test produced a non-finite p-value")
         hits = int(np.sum(pv <= alpha))
         return PowerResult(hits / n_sim, _wilson(hits, n_sim), n_sim, alpha)
 
@@ -150,23 +180,41 @@ def power_design(
     dropped_names = set(tests)
     kept = [":".join(t) for t in terms if ":".join(t) not in dropped_names]
     reduced = " + ".join(kept) if kept else "1"
-    if not intercept:
+    if not intercept or "Intercept" in dropped_names:
         reduced += " - 1"
-    mean = np.exp(eta) if family == "poisson" else 1.0 / (1.0 + np.exp(-eta))
+    mean = np.exp(eta) if family == "poisson" else special.expit(eta)
     data = design.copy()
-    hits = 0
+    response = "__y"
+    while response in design:
+        response += "_"
+    hits = failed = 0
     for _ in range(n_sim):
-        data["__y"] = (
+        data[response] = (
             rng.poisson(mean) if family == "poisson" else rng.binomial(1, mean)
         )
-        data["__y"] = data["__y"].astype(float)
         try:
             with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                full_fit = glm(data, "__y", formula, family=family)
-                red_fit = glm(data, "__y", reduced, family=family)
+                warnings.filterwarnings(
+                    "ignore", "GLM did not converge", RuntimeWarning
+                )
+                full_fit = glm(data, response, formula, family=family)
+                red_fit = glm(data, response, reduced, family=family)
+            if not (full_fit.converged and red_fit.converged):
+                failed += 1
+                continue
             pval = float(compare_glm(red_fit, full_fit).loc["full", "p_value"])
-        except (ValueError, np.linalg.LinAlgError):
-            pval = 1.0
+        except (ValueError, np.linalg.LinAlgError, FloatingPointError):
+            failed += 1
+            continue
+        if not 0 <= pval <= 1:
+            failed += 1
+            continue
         hits += pval <= alpha
-    return PowerResult(hits / n_sim, _wilson(hits, n_sim), n_sim, alpha)
+    if failed == n_sim:
+        raise ValueError(f"all {n_sim} GLM comparisons failed; power is undefined")
+    if failed:
+        warnings.warn(
+            f"{failed} of {n_sim} GLM comparisons failed and count as non-rejections",
+            stacklevel=2,
+        )
+    return PowerResult(hits / n_sim, _wilson(hits, n_sim), n_sim, alpha, failed)

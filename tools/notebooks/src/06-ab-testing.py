@@ -54,13 +54,13 @@ rng = np.random.default_rng(10)
 #
 # ## Experiment
 #
-# ## 1. How much traffic do we need? Power by simulation
+# ## 1. A two-page example of power by simulation
 #
-# Power is the probability that the test detects the lift *if it is real*. Closed-form
-# formulas exist for proportions, but simulating the whole study (draw the conversions,
-# run exactly the test you will use, count how often it is significant) is more honest and
-# adapts to any test. `d.simulate_power` takes a function that simulates one study and
-# returns its p-value.
+# Start with one control and **one** variant. We simulate conversion rates of 4.0 %
+# and 4.4 % and use a two-sided chi-square test at 5 %, pooling all devices.
+# `d.simulate_power` takes a function that simulates one study and returns its p-value.
+# This example illustrates the method. The actual three-page experiment below has
+# a different decision rule and needs a separate calculation.
 
 # %%
 baseline, lift = 0.040, 0.004
@@ -93,24 +93,22 @@ ax.errorbar(sizes, power, yerr=[power - lo, hi - power], fmt="o-", capsize=4)
 ax.axhline(0.8, color="red", ls="--", label="80% power")
 ax.set_xlabel("Visitors per arm")
 ax.set_ylabel("Power to detect +0.4 pp")
-ax.set_title("Power by simulation (400 simulated tests per point)")
+ax.set_title("Two pages, one chi-square test (400 simulations per point)")
 ax.legend()
 fig.tight_layout()
 
 # %% [markdown]
 # Each point is the share of 400 simulated tests that detected the lift, with a 95 %
-# interval for that estimate. The curve crosses 80 % at about **40,000 visitors per arm**;
-# with 20,000 the test would miss the lift about half the time. Decide the sample size
-# (and therefore the duration) **before** looking at any data.
+# interval for that estimate. With 40,000 visitors per arm, the **two-page** estimate
+# is about 81.5 % (95 % Wilson interval 77.4 % to 85.0 %).
 #
-# Because two variants are compared with the control, we will split the 5 % error budget
-# with a Holm correction in the analysis.
+# ## 2. Check the decision rule for three pages
 #
-# ## 2. Run the test
-#
-# Traffic arrives from mobile and desktop users with different baseline conversion. We
-# keep the data by variant, device and week: 24 cells. The truth hidden from the analysis:
-# page B helps a bit on both devices; page C does nothing on mobile and helps on desktop.
+# Suppose the available traffic is **40,000 visitors per page** over four weeks.
+# Randomize each visitor once. Keep separate counts by variant, device and week
+# (24 cells). Fit a binomial model adjusting for device and apply Holm at 5 % to
+# the two two-sided comparisons against A. Use the same analysis in the simulations
+# and the experiment. The interaction check is exploratory.
 
 # %%
 variants, devices = ("A_control", "B_page", "C_page"), ("mobile", "desktop")
@@ -124,11 +122,56 @@ true_rate = {
     ("B_page", "mobile"): 0.037, ("B_page", "desktop"): 0.055,
     ("C_page", "mobile"): 0.034, ("C_page", "desktop"): 0.058,
 }
-cells["conversions"] = [
-    rng.binomial(int(n), true_rate[(v, dev)])
-    for v, dev, n in zip(cells["variant"], cells["device"], cells["visitors"])
-]
-cells["rate"] = cells["conversions"] / cells["visitors"]
+terms = ["variant[B_page]", "variant[C_page]"]
+
+
+def generate_counts(g, rates):
+    data = cells[["variant", "device", "week", "visitors"]].copy()
+    data["conversions"] = [
+        g.binomial(int(n), rates[(v, dev)])
+        for v, dev, n in zip(data["variant"], data["device"], data["visitors"])
+    ]
+    data["rate"] = data["conversions"] / data["visitors"]
+    return data
+
+
+def analyze(data):
+    fit = d.glm(data, "rate", "variant + device", family="binomial", weights="visitors")
+    if not fit.converged:
+        raise ValueError("The device-adjusted model did not converge")
+    raw = fit.coefficients.loc[terms, "p_value"].to_numpy()
+    return fit, d.adjust_pvalues(raw, method="holm")
+
+
+null = {(v, dev): true_rate[("A_control", dev)] for v in variants for dev in devices}
+lift_b = {key: rate + (lift if key[0] == "B_page" else 0) for key, rate in null.items()}
+n_sim = 2_000
+rows = []
+for scenario, rates in [("All equal", null), ("B +0.4 pp only", lift_b), ("Case rates", true_rate)]:
+    g = np.random.default_rng(42)
+    rejected = np.array([analyze(generate_counts(g, rates))[1] <= 0.05 for _ in range(n_sim)])
+    outcomes = {"Any false positive": rejected.any(axis=1)} if scenario == "All equal" else {
+        "B vs A": rejected[:, 0], "C vs A": rejected[:, 1]
+    }
+    for comparison, flags in outcomes.items():
+        count = int(flags.sum())
+        ci = stats.binomtest(count, n_sim).proportion_ci(method="wilson")
+        rows.append([scenario, comparison, count, n_sim, count / n_sim, ci.low, ci.high])
+pd.DataFrame(rows, columns=["scenario", "rejection", "count", "studies", "rate", "low", "high"])
+
+# %% [markdown]
+# The first row estimates the chance of at least one false positive when all three
+# pages are identical. The other rows give per-comparison rejection rates. With only
+# B improved by 0.4 points, the chance of detecting B is about 72 %. At the case
+# rates the mean lifts are 0.37 and 0.28 points, and detection rates are about 67 %
+# for B and 49 % for C. The Wilson intervals describe simulation error.
+#
+# The traffic budget falls short of 80 % power for either case comparison. If that
+# target is required, repeat this three-page calculation with larger allocations
+# before launching. Here we keep the budget fixed and analyze one simulated trial.
+
+# %%
+cells = generate_counts(rng, true_rate)
 cells.head(8)
 
 # %% [markdown]
@@ -169,7 +212,7 @@ tot.round(4)
 # become the baseline, so the control is called `A_control` to make it the reference.
 
 # %%
-model = d.glm(cells, "rate", "variant + device", family="binomial", weights="visitors")
+model, adjusted = analyze(cells)
 print(model.summary())
 
 # %% [markdown]
@@ -179,11 +222,11 @@ print(model.summary())
 # %%
 est = model.coefficients
 rows = []
-for name in ("variant[B_page]", "variant[C_page]"):
+for name in terms:
     b, se = est.loc[name, "estimate"], est.loc[name, "std_error"]
     rows.append((name, np.exp(b), np.exp(b - 1.96 * se), np.exp(b + 1.96 * se), est.loc[name, "p_value"]))
 odds = pd.DataFrame(rows, columns=["variant", "odds ratio", "low", "high", "raw p"]).set_index("variant")
-odds["Holm p"] = d.adjust_pvalues(odds["raw p"].to_numpy(), method="holm")
+odds["Holm p"] = adjusted
 odds
 
 # %%
@@ -194,15 +237,14 @@ ax.errorbar(odds["odds ratio"], y,
             fmt="o", capsize=5)
 ax.axvline(1, color="red", ls="--")
 ax.set_yticks(y, [i.replace("variant[", "").replace("]", "") for i in odds.index])
-ax.set_xlabel("Odds ratio versus control (95% CI)")
-ax.set_title("Both new pages beat the control on average")
+ax.set_xlabel("Odds ratio versus control (individual 95% CI)")
+ax.set_title("Device-adjusted estimates from the additive model")
 fig.tight_layout()
 
 # %% [markdown]
-# Both intervals are entirely above 1 and the Holm-corrected p-values (the last column)
-# stay below 0.05, so after correcting for two comparisons both pages beat the control on
-# average. If it had only used the raw p-values, a borderline result for one variant would
-# have been celebrated too early.
+# Both individual intervals lie above 1. For the joint decision use the Holm-adjusted
+# p-values in the last column. Both are below 0.05 in this simulated trial. The model
+# assumes a common odds ratio across devices for each comparison.
 #
 # ## 4. Does the effect depend on the device?
 #
@@ -211,11 +253,13 @@ fig.tight_layout()
 
 # %%
 full = d.glm(cells, "rate", "variant * device", family="binomial", weights="visitors")
+if not full.converged:
+    raise ValueError("The interaction model did not converge")
 d.compare_glm(model, full)
 
 # %% [markdown]
-# The small p-value (about 0.01) says the variant effect **does depend on the device**.
-# The observed rates make it obvious:
+# The global test (p about 0.01) suggests that at least one odds ratio varies by
+# device. Look at the observed rates to see which comparisons merit follow-up.
 
 # %%
 by_device = cells.groupby(["device", "variant"])[["conversions", "visitors"]].sum()
@@ -223,10 +267,11 @@ by_device["rate"] = by_device["conversions"] / by_device["visitors"]
 by_device.round(4)
 
 # %% [markdown]
-# On mobile all three pages convert at about 3.5 to 3.7 %, so neither new page helps there. On
-# desktop the control converts at about 4.7 %, B at 5.5 % and C at 6.0 %. Page C is the
-# best on desktop, and it does nothing on mobile. Rolling out one page everywhere on the
-# strength of the average would hide that; the right decision is device-specific.
+# On mobile all three observed rates are about 3.5 to 3.7 %. On desktop the control
+# converts at 4.75 %, B at 5.5 % and C at 6.0 %. The global test cannot establish
+# C's superiority over B on desktop or equivalence on mobile. A rollout by device
+# needs planned within-device comparisons, multiplicity control and a practical
+# margin for any equivalence claim.
 #
 # Also report the *size* of the effect, not just its significance: a variant can be
 # significant and still be worth less than the cost of changing the page.
@@ -281,12 +326,12 @@ fig.tight_layout()
 #
 # ## Answer
 #
-# - About 40,000 visitors per arm are needed for 80 % power to detect +0.4 pp.
-# - After correction for two comparisons, both pages beat the control on average
-#   (odds ratios about 1.10 and 1.14).
-# - The benefit comes from desktop: page C raises desktop conversion from about 4.7 % to
-#   6.0 % and does nothing on mobile (the interaction test, p about 0.01). Recommend C for
-#   desktop only.
+# - At 40,000 visitors per page, the two-page illustration reached about 80 % power.
+#   The three-page analysis detected fewer than 80 % of the simulated improvements.
+# - Both comparisons with A passed Holm in this trial (additive-model odds ratios
+#   about 1.10 and 1.14). The interaction makes a common effect questionable.
+# - C had the highest observed desktop rate. Confirm the segment contrasts in a
+#   planned follow-up before recommending any device-specific rollout.
 #
 # ## What to do next
 #

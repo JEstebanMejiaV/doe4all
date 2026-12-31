@@ -2,7 +2,7 @@
 
 ## ANOVA, effect sizes and effects
 
-The examples use a balanced two-factor experiment with a block column.
+The examples use a balanced two-factor experiment with four runs per combination.
 
 ```python
 import numpy as np
@@ -32,8 +32,51 @@ unbalanced = data.iloc[:-5]
 print(d.anova(unbalanced, "yield_", ["temp", "catalyst"], typ=3))
 ```
 
-Two-level designs give effects directly. For an unreplicated design, Lenth's
-method tells which effects are active.
+### When a test is unavailable
+
+If both mean squares are zero, the F ratio is undefined. ANOVA, the curvature
+test and the lack-of-fit test warn about the absence of variation and return
+`NaN` for F and the p-value. A positive contrast mean square divided by zero
+still gives infinite F and a zero p-value.
+
+In a split plot, use a distinct identifier for every independently assigned
+whole plot. The `error_term` column shows which row supplies each denominator.
+For example, each oven setting below is applied to just one plot. The two
+readings per dose provide no replication for the oven comparison.
+
+```python
+oven = pd.DataFrame({
+    "plot": [1] * 4 + [2] * 4,
+    "setting": ["low"] * 4 + ["high"] * 4,
+    "dose": [0, 0, 1, 1] * 2,
+    "y": [9, 11, 11, 13, 19, 21, 21, 23],
+})
+split = d.anova(oven, "y", ["setting", "dose"], whole_plot="plot")
+assert split.loc["Whole-plot error", "df"] == 0
+assert split.loc["setting", ["F", "p_value"]].isna().all()
+print(d.effect_sizes(split))
+```
+
+Eta squared describes the share of total variation. Partial eta squared
+uses the sum of squares of the corresponding error stratum, and omega
+squared uses its mean square. Both are missing for `setting` because its
+error has zero degrees of freedom. Recompute split-plot tables saved before
+0.2.1 to include the error labels.
+
+### Two-level effects
+
+For balanced orthogonal contrasts, each effect is twice the signed sum of
+responses divided by the number of runs. Otherwise `factorial_effects` fits
+all requested terms jointly with an intercept and doubles each coefficient.
+For one factor this gives the high mean minus the low mean, even with unequal
+group sizes. If the model remains rank deficient after grouping identical
+or opposite contrasts, add runs or choose a smaller `max_order` justified by
+the experiment.
+
+For an unreplicated design, Lenth's method screens independent effects on
+a common scale, assuming most are inactive. An unbalanced fit can give
+correlated estimates with different precision. Check these assumptions
+before using the screen.
 
 ```python
 design = d.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1], "D": [-1, 1]})
@@ -44,7 +87,44 @@ print(effects.head())
 print(d.lenth(effects["effect"]).summary())
 ```
 
+In the fraction below, `a:b` and `c:d` give identical signs on every run.
+The estimate of 6 belongs to one combined contrast. A label with a minus
+sign denotes opposite columns. The remaining contrasts here are zero, so
+Lenth's pseudo standard error is zero. In that case `lenth` warns, leaves
+both margins undefined and flags no effects.
+
+```python
+fraction = d.fractional_factorial("a b c d=abc")
+response = 3 * fraction["a"] * fraction["b"]
+signals = d.factorial_effects(fraction, response)
+assert signals.loc["a:b = c:d", "effect"] == 6
+extra = fraction.assign(d=-fraction["d"])
+combined = pd.concat([fraction, extra], ignore_index=True)
+print(d.factorial_effects(combined, 3 * combined["a"] * combined["b"]))
+```
+
+The eight extra runs reverse only `d`, breaking the alias. Reversing all
+four factors would reproduce the original fraction. In practice, measure
+the additional responses and check for a change between experimental stages.
+
 ## Models, intervals and diagnostics
+
+Models fitted with `fit` and `glm` keep the observed levels of each categorical
+factor in string-sorted order. The first level is the reference. Subsets of
+those levels use the same columns for main effects and interactions.
+
+```python
+groups = pd.DataFrame({"group": ["A", "A", "B", "B"], "y": [1, 3, 8, 10]})
+model = d.fit(groups, "y", "group")
+only_b = pd.DataFrame({"group": ["B"]})
+assert np.isclose(d.predict(model, only_b)[0], 9)
+print(d.predict_interval(model, only_b, kind="confidence"))
+```
+
+Unknown or missing levels raise `ValueError`. The same rule applies to
+prediction variance, evaluation regions and candidates for design augmentation.
+For results saved before 0.2.1, linear models can recover the coding from
+their stored data. Refit categorical GLMs on the original data before predicting.
 
 ```python
 fit = d.fit(data.assign(t=data["temp"].map({"low": -1, "high": 1})), "yield_", "t")

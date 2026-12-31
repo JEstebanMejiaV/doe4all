@@ -18,8 +18,11 @@ print(d.power_factorial(design, effect=2.0, sigma=1.0))
 
 ## Power by simulation
 
-For any design and model, `power_design` simulates data from assumed coefficients
-and counts how often the term of interest is detected.
+`power_design` simulates data from assumed coefficients and counts how often
+the term of interest is detected. The model matrix must have full column rank
+and leave residual degrees of freedom. For example, if two columns are identical,
+the design cannot estimate their separate effects. Change the design or model
+before estimating power.
 
 ```python
 two_level = d.full_factorial({"A": [-1, 1], "B": [-1, 1]}, replicates=4)
@@ -40,8 +43,15 @@ poisson = d.power_design(
 print(poisson.power)
 ```
 
-For anything else, supply your own simulate-and-test function. It receives a
-random generator and returns a p-value.
+Each comparison requires convergence of both the full and reduced models.
+Check `result.n_valid` and `result.n_failed` in the summary. A failed comparison
+counts as a non-rejection, so power and its 95% Wilson interval use all
+`result.n_sim` attempts. If 30 tests reject, 60 do not and 10 fail, the reported
+rate is 30/100. Investigate any warning before using the estimate to plan a study.
+If every comparison fails, the function raises an error.
+
+For other tests, supply a function that receives a random generator and returns
+a finite p-value between 0 and 1 inclusive. Invalid p-values stop the simulation.
 
 ```python
 from scipy import stats

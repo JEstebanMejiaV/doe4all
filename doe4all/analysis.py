@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import warnings
 from dataclasses import dataclass
 from typing import Literal, Mapping, Sequence
 
@@ -11,7 +12,7 @@ import pandas as pd
 from scipy import optimize, stats
 
 from doe4all import _linmodel
-from doe4all._formula import build_model_matrix, parse_formula
+from doe4all._formula import ModelSpec, build_model_matrix
 from doe4all._validate import (
     check_dataframe,
     check_int,
@@ -29,19 +30,20 @@ def anova_oneway(data: pd.DataFrame, response: str, factor: str) -> pd.DataFrame
     check_dataframe("data", data)
     require_columns(data, (response, factor))
     df = data[[response, factor]].dropna()
-    groups = [g[response].to_numpy(float) for _, g in df.groupby(factor)]
+    groups = [g[response].to_numpy(float) for _, g in df.groupby(factor, observed=True)]
     if len(groups) < 2:
         raise ValueError(f"factor {factor!r} needs at least 2 levels")
     n = sum(len(g) for g in groups)
     if n <= len(groups):
         raise ValueError("not enough observations for residual degrees of freedom")
-    grand = df[response].mean()
+    # Remove the common offset before summation, even for a constant like 0.1.
+    groups = [g - groups[0][0] for g in groups]
+    grand = sum(g.sum() for g in groups) / n
     ss_b = sum(len(g) * (g.mean() - grand) ** 2 for g in groups)
     ss_w = sum(((g - g.mean()) ** 2).sum() for g in groups)
     df_b, df_w = len(groups) - 1, n - len(groups)
-    ms_b, ms_w = ss_b / df_b, ss_w / df_w
-    f = ms_b / ms_w if ms_w > 0 else np.inf
-    p = float(stats.f.sf(f, df_b, df_w))
+    ms_w = ss_w / df_w
+    ms_b, f, p = _f_test(ss_b, df_b, ms_w, df_w)
     return pd.DataFrame(
         {
             "sum_sq": [ss_b, ss_w],
@@ -56,13 +58,20 @@ def anova_oneway(data: pd.DataFrame, response: str, factor: str) -> pd.DataFrame
 
 def _f_test(ss, df, ms_den, df_den):
     ms = ss / df
+    if df_den <= 0 or not np.isfinite(ms_den) or not np.isfinite(ms):
+        return ms, np.nan, np.nan
+    if ms == ms_den == 0:
+        warnings.warn(
+            "F test undefined (0/0): no variation in the contrast or its error.",
+            stacklevel=3,
+        )
+        return ms, np.nan, np.nan
     f = ms / ms_den if ms_den > 0 else np.inf
     return ms, f, float(stats.f.sf(f, df, df_den))
 
 
-def _anova_marginal(df, response, terms, block, cat, typ) -> pd.DataFrame:
+def _anova_marginal(df, y, terms, block, cat, typ) -> pd.DataFrame:
     """ANOVA table with Type II or Type III sums of squares."""
-    y = df[response].to_numpy(float)
     n = len(y)
     base = [np.ones((n, 1))]
     if block:
@@ -118,7 +127,9 @@ def effect_sizes(table: pd.DataFrame) -> pd.DataFrame:
 
     ``table`` is the output of :func:`anova` or :func:`anova_oneway` (it must
     contain a ``Residual`` row; a ``Total`` row is used when present). Rows for
-    ``Residual``, ``Total`` and ``Whole-plot error`` are not scored.
+    ``Residual``, ``Total`` and ``Whole-plot error`` are not scored. Partial eta
+    squared and omega squared use each term's own error stratum and are
+    undefined if that stratum has no degrees of freedom.
     """
     check_dataframe("table", table)
     for col in ("sum_sq", "df", "mean_sq"):
@@ -127,14 +138,19 @@ def effect_sizes(table: pd.DataFrame) -> pd.DataFrame:
     if "Residual" not in table.index:
         raise KeyError("Residual")
     skip = {"Residual", "Total", "Whole-plot error"}
-    ss_res = float(table.loc["Residual", "sum_sq"])
-    ms_res = float(table.loc["Residual", "mean_sq"])
+    if "Whole-plot error" in table.index and "error_term" not in table:
+        raise ValueError("missing error_term for split plots; rerun anova")
     if "Total" in table.index:
         ss_tot = float(table.loc["Total", "sum_sq"])
     else:
         ss_tot = float(table["sum_sq"].sum())
     out = table.loc[[i for i in table.index if i not in skip]].copy()
     ss, dfs = out["sum_sq"], out["df"]
+    errors = out.get("error_term", pd.Series("Residual", index=out.index))
+    error_rows = table.loc[errors].set_axis(out.index)
+    valid = error_rows["df"] > 0
+    ss_res = error_rows["sum_sq"].where(valid)
+    ms_res = error_rows["mean_sq"].where(valid)
     out["eta_sq"] = ss / ss_tot
     out["partial_eta_sq"] = ss / (ss + ss_res)
     out["omega_sq"] = ((ss - dfs * ms_res) / (ss_tot + ms_res)).clip(lower=0.0)
@@ -161,7 +177,9 @@ def anova(
 
     With ``whole_plot`` (an identifier column), factors that are constant within
     each whole plot are tested against the whole-plot error term and the
-    remaining terms against the residual (type 1 only).
+    remaining terms against the residual (type 1 only). The ``error_term``
+    column identifies each denominator. With no whole-plot error degrees
+    of freedom, whole-plot F statistics and p-values are missing.
     """
     check_dataframe("data", data)
     check_int("max_order", max_order, 1)
@@ -177,6 +195,7 @@ def anova(
         if df[f].nunique() < 2:
             raise ValueError(f"factor {f!r} needs at least 2 levels")
     y = df[response].to_numpy(float)
+    y = y - y[:1]
     n = len(y)
     cat = set(factors) | set(extra)
 
@@ -185,19 +204,23 @@ def anova(
         terms.extend(itertools.combinations(factors, r))
 
     if typ != 1:
-        return _anova_marginal(df, response, terms, block, cat, typ)
+        return _anova_marginal(df, y, terms, block, cat, typ)
 
     wp_factors: set[str] = set()
     if whole_plot:
         wp_factors = {
-            f for f in factors if (df.groupby(whole_plot)[f].nunique() == 1).all()
+            f
+            for f in factors + ([block] if block else [])
+            if (df.groupby(whole_plot, observed=True)[f].nunique() == 1).all()
         }
-    is_wp = lambda t: bool(whole_plot) and all(v in wp_factors for v in t)  # noqa: E731
+
+    def is_wp(t):
+        return all(v in wp_factors for v in t)
 
     ordered: list[tuple[str, tuple[str, ...]]] = []
     if block:
-        ordered.append(("block", (block,)))
-    ordered += [("term", t) for t in terms if is_wp(t)]
+        ordered.append(("wp_term" if block in wp_factors else "term", (block,)))
+    ordered += [("wp_term", t) for t in terms if is_wp(t)]
     if whole_plot:
         ordered.append(("wp_error", (whole_plot,)))
     ordered += [("term", t) for t in terms if not is_wp(t)]
@@ -210,12 +233,11 @@ def anova(
         cand = np.hstack([X, Xt.to_numpy(float)])
         cur_rss, cur_rank = _linmodel.rss(cand, y)
         d = cur_rank - prev_rank
-        if d > 0:
-            name = {"block": block, "wp_error": "Whole-plot error"}.get(
-                kind, ":".join(t)
-            )
-            rows.append([kind, name, max(prev_rss - cur_rss, 0.0), d])
-            X, prev_rss, prev_rank = cand, cur_rss, cur_rank
+        if d > 0 or kind == "wp_error":
+            name = "Whole-plot error" if kind == "wp_error" else ":".join(t)
+            rows.append([kind, name, max(prev_rss - cur_rss, 0.0) if d else 0.0, d])
+            if d > 0:
+                X, prev_rss, prev_rank = cand, cur_rss, cur_rank
     df_res = n - prev_rank
     if df_res <= 0:
         raise ValueError(
@@ -223,18 +245,21 @@ def anova(
         )
     ms_res = prev_rss / df_res
     wp_row = next((r for r in rows if r[0] == "wp_error"), None)
-    ms_wp = wp_row[2] / wp_row[3] if wp_row else None
+    df_wp = wp_row[3] if wp_row else 0
+    ms_wp = wp_row[2] / df_wp if wp_row and df_wp > 0 else np.nan
 
     out_rows: list[list] = []
     index: list[str] = []
+    errors: dict[str, str] = {}
     for kind, name, ss, d in rows:
         if kind == "wp_error":
-            out_rows.append([ss, d, ss / d, np.nan, np.nan])
+            out_rows.append([ss, d, ms_wp, np.nan, np.nan])
         else:
-            t_is_wp = kind == "term" and is_wp(tuple(name.split(":")))
-            if t_is_wp and wp_row is not None and ms_wp is not None:
-                ms, f, p = _f_test(ss, d, ms_wp, wp_row[3])
+            if kind == "wp_term":
+                errors[name] = "Whole-plot error"
+                ms, f, p = _f_test(ss, d, ms_wp, df_wp)
             else:
+                errors[name] = "Residual"
                 ms, f, p = _f_test(ss, d, ms_res, df_res)
             out_rows.append([ss, d, ms, f, p])
         index.append(name)
@@ -243,9 +268,12 @@ def anova(
     total = float(((y - y.mean()) ** 2).sum())
     out_rows.append([total, n - 1, np.nan, np.nan, np.nan])
     index.append("Total")
-    return pd.DataFrame(
+    table = pd.DataFrame(
         out_rows, index=index, columns=["sum_sq", "df", "mean_sq", "F", "p_value"]
     )
+    if whole_plot:
+        table["error_term"] = [errors.get(name, "") for name in index]
+    return table
 
 
 # --------------------------------------------------------------------------
@@ -259,21 +287,61 @@ def factorial_effects(
     """Effect estimates for a two-level design coded -1/+1.
 
     Returns main effects and interactions up to ``max_order``, sorted by
-    absolute size (useful for normal/half-normal plots).
+    absolute size (useful for normal/half-normal plots). Each row represents
+    one contrast. For example, ``A:B = C:D`` means these two columns coincide.
+    Repeating the runs with only D reversed separates this pair.
+
+    Balanced orthogonal designs use signed sums. Otherwise effects are twice
+    the coefficients of a joint least-squares fit with an intercept. If the
+    selected contrasts cannot be estimated jointly, reduce ``max_order`` or
+    add independent runs.
     """
     check_dataframe("design", design)
     check_int("max_order", max_order, 1)
     yv = np.asarray(y, dtype=float)
-    if len(yv) != len(design):
+    if yv.ndim != 1 or len(yv) != len(design):
         raise ValueError("y and design must have the same length")
+    if design.empty or not design.columns.is_unique:
+        raise ValueError("design must contain runs and uniquely named factors")
+    if not np.isfinite(yv).all():
+        raise ValueError("y must be finite")
     if not np.isin(design.to_numpy(), [-1, 1]).all():
         raise ValueError("design must be coded with -1/+1")
-    rows = {}
-    for order in range(1, max_order + 1):
+    labels: list[str] = []
+    contrasts: list[np.ndarray] = []
+    seen: dict[bytes, int] = {}
+    for order in range(1, min(max_order, len(design.columns)) + 1):
         for cols in itertools.combinations(design.columns, order):
-            contrast = np.prod([design[c].to_numpy() for c in cols], axis=0)
-            rows[":".join(cols)] = 2.0 * float(contrast @ yv) / len(yv)
-    out = pd.DataFrame({"effect": pd.Series(rows)})
+            name = ":".join(cols)
+            contrast = np.prod([design[c].to_numpy(float) for c in cols], axis=0)
+            # Normalize by the first sign so opposite columns share a key.
+            same = contrast == contrast[0]
+            if same.all():
+                raise ValueError(f"{name} is not estimable: aliased with the intercept")
+            key = same.tobytes()
+            if key in seen:
+                i = seen[key]
+                sign = "" if contrasts[i][0] == contrast[0] else "-"
+                labels[i] += f" = {sign}{name}"
+            else:
+                seen[key] = len(labels)
+                labels.append(name)
+                contrasts.append(contrast)
+
+    n = len(yv)
+    yv = yv - yv[0]
+    X = np.column_stack([np.ones(n), *contrasts])
+    # Orthogonality to the intercept is the balance check.
+    if X.shape[1] <= n and np.array_equal(X.T @ X, n * np.eye(X.shape[1])):
+        effects = 2.0 * (X[:, 1:].T @ yv) / n
+    else:
+        coef, _, rank, _ = np.linalg.lstsq(X, yv, rcond=None)
+        if rank < X.shape[1]:
+            raise ValueError(
+                "factorial effects are not estimable together; reduce max_order or add runs"
+            )
+        effects = 2.0 * coef[1:]
+    out = pd.DataFrame({"effect": effects}, index=labels)
     return out.reindex(
         out["effect"].abs().sort_values(ascending=False, kind="stable").index
     )
@@ -297,16 +365,28 @@ class LenthResult:
 
 
 def lenth(effects: pd.Series, alpha: float = 0.05) -> LenthResult:
-    """Lenth's pseudo standard error and active effects (|effect| > ME)."""
+    """Screen independent effects on a common scale, assuming most are inactive.
+
+    If the pseudo standard error is zero, no threshold is available. Both
+    margins are NaN and no effects are flagged.
+    """
     check_open_unit("alpha", alpha)
     eff = pd.Series(effects, dtype=float)
     m = len(eff)
     if m < 3:
         raise ValueError("at least 3 effects are required")
+    if not np.isfinite(eff).all():
+        raise ValueError("effects must be finite")
     a = eff.abs()
     s0 = 1.5 * float(np.median(a))
     trimmed = a[a < 2.5 * s0]
     pse = 1.5 * float(np.median(trimmed)) if len(trimmed) else 0.0
+    if pse == 0:
+        warnings.warn(
+            "Lenth's pseudo standard error is zero. Screening is unavailable.",
+            stacklevel=2,
+        )
+        return LenthResult(pse, np.nan, np.nan, [])
     d = m / 3.0
     me = float(stats.t.ppf(1 - alpha / 2, d)) * pse
     gamma = (1 + (1 - alpha) ** (1.0 / m)) / 2
@@ -399,6 +479,12 @@ class FitResult:
     data: pd.DataFrame
     response: str
     leverage: np.ndarray
+    model_spec: ModelSpec | None = None
+
+    def _prediction_matrix(self, newdata: pd.DataFrame) -> np.ndarray:
+        # Results saved before 0.2.1 retain the original data.
+        spec = self.model_spec or ModelSpec.from_data(self.data, self.formula)
+        return spec.matrix(newdata)[0].to_numpy(float)
 
     def summary(self, digits: int = 4) -> str:
         """Readable text summary of this result (``str(result)`` is the same)."""
@@ -411,13 +497,18 @@ class FitResult:
 
 
 def fit(data: pd.DataFrame, response: str, formula: str) -> FitResult:
-    """Fit a linear model ``response ~ formula`` by least squares."""
+    """Fit a linear model ``response ~ formula`` by least squares.
+
+    Categorical predictors use the first observed level in string-sorted
+    order as the reference. Missing levels are rejected.
+    """
     check_dataframe("data", data)
     require_columns(data, [response])
-    X, _ = build_model_matrix(data, formula)
+    spec = ModelSpec.from_data(data, formula)
+    X, _ = spec.matrix(data)
     y = data[response].to_numpy(float)
     res = _linmodel.ols(X.to_numpy(float), y, list(X.columns))
-    _, intercept = parse_formula(formula)
+    intercept = spec.intercept
     sse = float(res.resid @ res.resid)
     sst = float(((y - y.mean()) ** 2).sum()) if intercept else float(y @ y)
     r2 = 1.0 - sse / sst if sst > 0 else 1.0
@@ -440,14 +531,14 @@ def fit(data: pd.DataFrame, response: str, formula: str) -> FitResult:
     return FitResult(
         formula, coefs, float(r2), float(adj), res.resid, res.fitted, X,
         res.df_resid, res.sigma2, data.reset_index(drop=True), response, res.leverage,
+        model_spec=spec,
     )  # fmt: skip
 
 
 def predict(fit_result: FitResult, newdata: pd.DataFrame) -> np.ndarray:
-    """Predict the response for ``newdata`` using a fitted model."""
-    X, _ = build_model_matrix(newdata, fit_result.formula)
-    X = X.reindex(columns=fit_result.coefficients.index, fill_value=0.0)
-    return X.to_numpy(float) @ fit_result.coefficients["estimate"].to_numpy()
+    """Predict with the fitted contrasts. Unknown factor levels raise ValueError."""
+    X = fit_result._prediction_matrix(newdata)
+    return X @ fit_result.coefficients["estimate"].to_numpy()
 
 
 def conf_int(fit_result: FitResult, level: float = 0.95) -> pd.DataFrame:
@@ -473,9 +564,7 @@ def predict_interval(
         raise ValueError("kind must be 'confidence' or 'prediction'")
     if fit_result.df_resid <= 0:
         raise ValueError("no residual degrees of freedom for intervals")
-    X = build_model_matrix(newdata, fit_result.formula)[0]
-    X = X.reindex(columns=fit_result.coefficients.index, fill_value=0.0)
-    Xn = X.to_numpy(float)
+    Xn = fit_result._prediction_matrix(newdata)
     Xf = fit_result.model_matrix.to_numpy(float)
     xtx_inv = np.linalg.inv(Xf.T @ Xf)
     var_mean = fit_result.sigma2 * np.einsum("ij,jk,ik->i", Xn, xtx_inv, Xn)
@@ -538,11 +627,11 @@ def curvature_test(
         raise ValueError("at least 2 center points are required")
     if nf < 1:
         raise ValueError("no factorial points found")
+    y = y - y[center][0]
     ss_pe = float(((y[center] - y[center].mean()) ** 2).sum())
     ms_pe = ss_pe / (nc - 1)
     ss_curv = nf * nc * (y[cube].mean() - y[center].mean()) ** 2 / (nf + nc)
-    f = ss_curv / ms_pe if ms_pe > 0 else np.inf
-    p = float(stats.f.sf(f, 1, nc - 1))
+    _, f, p = _f_test(ss_curv, 1, ms_pe, nc - 1)
     return pd.DataFrame(
         {"sum_sq": [ss_curv], "df": [1], "F": [f], "p_value": [p]}, index=["Curvature"]
     )
@@ -558,15 +647,17 @@ def lack_of_fit(fit_result: FitResult) -> pd.DataFrame:
     df_pe = n - n_groups
     if df_pe <= 0:
         raise ValueError("lack of fit requires replicated runs")
-    ss_pe = float(grp.apply(lambda s: ((s - s.mean()) ** 2).sum()).sum())
+    ss_pe = float(grp.var(ddof=0).dot(grp.size()))
     sse = float(fit_result.residuals @ fit_result.residuals)
+    # A perfect least-squares fit can leave machine-size residuals. With
+    # exactly zero pure error these must not turn 0/0 into an infinite F.
+    if ss_pe == 0 and sse <= (max(X.shape) * np.finfo(float).eps) ** 2 * (y @ y):
+        sse = 0.0
     ss_lof = max(sse - ss_pe, 0.0)
     df_lof = fit_result.df_resid - df_pe
     ms_pe = ss_pe / df_pe
     if df_lof > 0:
-        ms_lof = ss_lof / df_lof
-        f = ms_lof / ms_pe if ms_pe > 0 else np.inf
-        p = float(stats.f.sf(f, df_lof, df_pe))
+        ms_lof, f, p = _f_test(ss_lof, df_lof, ms_pe, df_pe)
     else:
         ms_lof = f = p = np.nan
     return pd.DataFrame(

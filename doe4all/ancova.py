@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from doe4all import _linmodel
-from doe4all._formula import build_model_matrix
+from doe4all._formula import ModelSpec
 from doe4all._validate import check_dataframe, check_int, require_columns
 from doe4all.analysis import _anova_marginal
 
@@ -53,7 +53,9 @@ def ancova(
     terms: list[tuple[str, ...]] = [(c,) for c in covariates]
     for r in range(1, min(max_order, len(factors)) + 1):
         terms.extend(itertools.combinations(factors, r))
-    return _anova_marginal(df, response, terms, None, set(factors), typ)
+    return _anova_marginal(
+        df, df[response].to_numpy(float), terms, None, set(factors), typ
+    )
 
 
 def homogeneity_of_slopes(
@@ -73,7 +75,7 @@ def homogeneity_of_slopes(
     terms: list[tuple[str, ...]] = [(c,) for c in covariates]
     terms.append((factor,))
     terms += [(factor, c) for c in covariates]
-    tab = _anova_marginal(df, response, terms, None, {factor}, 3)
+    tab = _anova_marginal(df, df[response].to_numpy(float), terms, None, {factor}, 3)
     names = [f"{factor}:{c}" for c in covariates]
     return tab.loc[names]
 
@@ -88,16 +90,16 @@ def adjusted_means(
     covariates = [covariates] if isinstance(covariates, str) else list(covariates)
     df, _, covariates = _prepare(data, response, [factor], covariates)
     formula = " + ".join([factor, *covariates])
-    X_df, _ = build_model_matrix(df, formula, categorical={factor})
+    spec = ModelSpec.from_data(df, formula, categorical={factor})
+    X_df, _ = spec.matrix(df)
     fit = _linmodel.ols(
         X_df.to_numpy(float), df[response].to_numpy(float), list(X_df.columns)
     )
-    levels = sorted(df[factor].unique(), key=lambda v: str(v))
+    levels = spec.levels[factor]
     grid = pd.DataFrame({factor: levels})
     for c in covariates:
         grid[c] = float(df[c].mean())
-    Xg = build_model_matrix(grid, formula, categorical={factor})[0]
-    Xg = Xg.reindex(columns=X_df.columns, fill_value=0.0).to_numpy(float)
+    Xg = spec.matrix(grid)[0].to_numpy(float)
     xtx_inv = np.linalg.inv(X_df.to_numpy(float).T @ X_df.to_numpy(float))
     se = np.sqrt(fit.sigma2 * np.einsum("ij,jk,ik->i", Xg, xtx_inv, Xg))
     counts = df[factor].value_counts()
