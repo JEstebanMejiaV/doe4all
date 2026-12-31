@@ -41,6 +41,7 @@ nav:
       - Power and sample size: power.md
       - Budget optimization: budget.md
       - Joint power sensitivity: sensitivity.md
+      - Power for designed experiments: design_power.md
       - Observational studies: observational.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md

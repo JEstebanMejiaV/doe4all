@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.3]
+
+### Added
+
+- Power for designed experiments with `design_power`, `anova_power`.
+
 ## [0.7.2]
 
 ### Added
