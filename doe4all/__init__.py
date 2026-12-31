@@ -90,6 +90,17 @@ from doe4all.optimal import (
     optimal_design,
     prediction_variance,
 )
+from doe4all.planning import (
+    DesignAlternative,
+    DesignComparison,
+    FactorSpec,
+    StudySpec,
+    admissible_candidates,
+    alias_extension,
+    compare_designs,
+    propose_designs,
+    save_design_csv,
+)
 from doe4all.posthoc import adjust_pvalues, games_howell, pairwise_tests, scheffe
 from doe4all.power import (
     power_anova,
@@ -140,6 +151,15 @@ __all__ = [
     "randomized_block",
     "randomized_factorial",
     "resolution",
+    "FactorSpec",
+    "StudySpec",
+    "DesignAlternative",
+    "DesignComparison",
+    "admissible_candidates",
+    "alias_extension",
+    "compare_designs",
+    "propose_designs",
+    "save_design_csv",
     "simplex_centroid",
     "simplex_lattice",
     "split_plot",

@@ -6,7 +6,7 @@ explained in the [Everyday experiments guide](../personal.md).
 
 | Page | Modules |
 | --- | --- |
-| [Design](design.md) | `doe4all.design` |
+| [Planning](planning.md) | `doe4all.planning` |
 | [Optimal designs and augmentation](optimal.md) | `doe4all.optimal`, `doe4all.augment` |
 | [Analysis](analysis.md) | `doe4all.analysis` |
 | [Models and tests](models.md) | `doe4all.glm`, `doe4all.ancova`, `doe4all.mixed`, `doe4all.selection`, `doe4all.posthoc`, `doe4all.nonparametric`, `doe4all.transform` |

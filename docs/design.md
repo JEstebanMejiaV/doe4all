@@ -30,7 +30,43 @@ print(d.alias_structure("a b c d=abc"))
 assigns the actual execution order in `run`. The output has 12 rows: four
 temperature-pressure combinations, three runs per combination.
 
-Screening designs study many factors in few runs:
+## Study cards and candidate comparison
+
+A study card keeps the decisions made before data collection separate from
+exploratory analyses added later. Candidate designs share the same factor
+region and budget before their metrics are compared:
+
+```python
+study = d.StudySpec(
+    question="Which setting increases strength?",
+    factors={
+        "temperature": d.FactorSpec("temperature", levels=(150, 180), limits=(140, 190)),
+        "pressure": d.FactorSpec("pressure", levels=(10, 20), limits=(5, 25)),
+    },
+    experimental_unit="one independently manufactured part",
+    measurement_unit="MPa",
+    response=("strength", "defect_rate"),
+    direction="higher",
+    effect=5,
+    budget=12,
+    seed=7,
+    preplanned=("temperature-pressure interaction",),
+    exploratory=("alternative transformations",),
+)
+comparison = d.propose_designs(study, objective="interaction")
+print(comparison.to_frame())
+```
+
+Use `comparison.save_csv(...)` for the report and `study.save_json(...)` for
+the versioned study card. `d.alias_extension` reports which terms separate
+when a fractional design receives a single-factor fold-over.
+
+## One-factor-at-a-time versus factorial
+
+Changing one factor while holding the other fixed cannot reveal an interaction.
+A factorial design changes both factors together and keeps the four combinations
+needed to compare the two temperature effects at the two pressures.
+
 
 ```python
 pb = d.plackett_burman(7)             # 8 runs, 7 factors
