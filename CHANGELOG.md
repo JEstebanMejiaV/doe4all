@@ -5,7 +5,7 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
-## [0.4.1] - Unreleased
+## [0.4.1] - 2026-12-31
 
 ### Added
 
@@ -114,7 +114,7 @@ minor releases may include API changes before `1.0.0`.
 - Added personal experiment helpers and the associated quickstart notebook.
 - Expanded the technical design, analysis and model APIs.
 
-[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.4.1...HEAD
 [0.4.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.1
 [0.4.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.0
 [0.3.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.3.1
