@@ -24,12 +24,12 @@
 # need hundreds of batches. The standard answer is to **experiment in stages**, so
 # that each stage is small and uses what the previous one taught:
 #
-# 1. **Screen**: with a *fractional* factorial, find which factors matter (16 batches).
+# 1. **Screen** with a fractional factorial and center points (19 batches).
 # 2. **Model**: for the few that do, run a design that can describe curvature and fit
 #    a response surface (about 19 batches).
 # 3. **Optimize and confirm**: find the best compromise and check it with new batches.
 #
-# That is 35 or so batches instead of hundreds, and, more importantly, each decision is
+# That is 38 batches before confirmation, and each decision is
 # supported by data.
 #
 # ## Data
@@ -174,17 +174,21 @@ fig.tight_layout()
 #
 # ### Is a straight-line model enough?
 #
-# Compare the average yield at the center points with the average at the corners. If
-# the response were flat or sloped, the center would sit halfway between the corners.
-# A big difference means the response is curved and a two-level model is not enough.
+# For a linear response on this balanced design, the expected yield at the center
+# equals the average at the corners. The repeated center batches give us an estimate
+# of noise against which to judge the difference.
 
 # %%
+center = runs[(runs[factors] == 0).all(axis=1)]
+gap = center["yield_pct"].mean() - corners["yield_pct"].mean()
+print(f"Center minus corner mean yield = {gap:+.2f} percentage points")
 d.curvature_test(runs, "yield_pct", factors)
 
 # %% [markdown]
-# The test is clearly significant: the center points are about 9 points *above* the
-# average of the corners. Yield peaks somewhere inside the region, which is exactly the
-# situation where you want a response surface.
+# Mean yield at the center exceeds the corner average by about 9 percentage points
+# (p ≈ 0.004). This gives evidence of overall curvature. The comparison cannot tell
+# which factor bends the response or whether the maximum lies inside the region.
+# Extra levels along each axis will let us estimate the separate quadratic terms.
 #
 # **Decision after stage 1:** carry temperature, time and catalyst into the next stage,
 # set stirring high and pH at the middle. We drop from five factors to three.
@@ -369,8 +373,9 @@ print("Observed:", observed.round(1))
 #
 # ## Answer
 #
-# - Screening (16 batches) identified temperature, time and catalyst, and the
-#   temperature-by-time interaction; stirring should be high, pH is irrelevant.
+# - Screening (16 corners and 3 center batches) highlighted temperature, time,
+#   catalyst and the temperature-by-time interaction. We set stirring high and
+#   held pH at the midpoint because its effect was unclear.
 # - A response surface (19 batches) showed a clear maximum for yield and a steadily
 #   rising impurity.
 # - The best compromise (about 80 °C, 65 minutes, 1.24 % catalyst, in natural units)

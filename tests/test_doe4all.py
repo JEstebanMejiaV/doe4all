@@ -6,7 +6,7 @@ import doe4all as d
 
 
 def test_version():
-    assert d.__version__ == "0.2.0"
+    assert d.__version__ == "0.2.1"
 
 
 def test_full_factorial():

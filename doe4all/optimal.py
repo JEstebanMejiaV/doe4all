@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from doe4all._formula import build_model_matrix
+from doe4all._formula import ModelSpec, build_model_matrix
 from doe4all._validate import check_dataframe, check_int
 
 CRITERIA = ("D", "A", "I", "G")
@@ -38,6 +38,16 @@ def _matrix(df: pd.DataFrame, formula: str) -> np.ndarray:
     return build_model_matrix(df, formula)[0].to_numpy(float)
 
 
+def _design_matrices(
+    design: pd.DataFrame, formula: str, points: pd.DataFrame
+) -> tuple[np.ndarray, np.ndarray]:
+    """Encode the design and any subset of its levels in the same basis."""
+    spec = ModelSpec.from_data(design, formula)
+    X = spec.matrix(design)[0].to_numpy(float)
+    Xp = spec.matrix(points)[0].to_numpy(float)
+    return X, Xp
+
+
 def _safe_inverse(Ms: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Invert a batch of matrices; returns ``(inverses, ok)``.
 
@@ -47,7 +57,7 @@ def _safe_inverse(Ms: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     try:
         inv = np.linalg.inv(Ms)
-        good = np.isfinite(inv).all(axis=(1, 2))
+        good = np.asarray(np.isfinite(inv).all(axis=(1, 2)))
         return inv, good
     except np.linalg.LinAlgError:
         inv = np.zeros_like(Ms)
@@ -222,14 +232,16 @@ def optimal_design(
 def prediction_variance(
     design: pd.DataFrame, formula: str, points: pd.DataFrame
 ) -> np.ndarray:
-    """Scaled prediction variance ``n x' (X'X)^-1 x`` at each row of ``points``."""
+    """Scaled prediction variance ``n x' (X'X)^-1 x`` at each row of ``points``.
+
+    Categorical levels in ``points`` must occur in ``design``.
+    """
     check_dataframe("design", design)
     check_dataframe("points", points)
-    X = _matrix(design, formula)
-    Xp = build_model_matrix(points, formula)[0]
-    Xp = Xp.reindex(
-        columns=build_model_matrix(design, formula)[0].columns, fill_value=0.0
-    )
+    return _scaled_variance(*_design_matrices(design, formula, points))
+
+
+def _scaled_variance(X: np.ndarray, Xp: np.ndarray) -> np.ndarray:
     M = X.T @ X
     if np.linalg.slogdet(M)[0] <= 0 or np.linalg.matrix_rank(M) < M.shape[0]:
         raise ValueError("the design cannot estimate this model (singular X'X)")
@@ -239,8 +251,7 @@ def prediction_variance(
         raise ValueError(
             "the design cannot estimate this model (singular X'X)"
         ) from exc
-    xp = Xp.to_numpy(float)
-    return len(X) * np.einsum("ci,ij,cj->c", xp, inv, xp)
+    return len(X) * np.einsum("ci,ij,cj->c", Xp, inv, Xp)
 
 
 def _region_points(
@@ -271,7 +282,7 @@ def fds_curve(
     Returns ``fraction`` (share of the region with SPV at or below ``spv``) and
     ``spv``, sorted ascending. Without ``region``, points are sampled uniformly in
     the bounding box of the design (plus its corners when there are at most 8
-    factors).
+    factors). Supply an explicit ``region`` for categorical factors.
     """
     check_int("n_samples", n_samples, 1)
     pts = _region_points(design, region, n_samples, seed)
@@ -289,16 +300,13 @@ def design_criteria(
     """D, A, I and G summaries for a design and model.
 
     I and G are computed over ``region`` (default: bounding box of the design).
+    Supply an explicit ``region`` for categorical factors.
     """
     check_int("n_samples", n_samples, 1)
-    X = _matrix(design, formula)
     pts = _region_points(design, region, n_samples, seed)
-    Xp = build_model_matrix(pts, formula)[0]
-    Xp = Xp.reindex(
-        columns=build_model_matrix(design, formula)[0].columns, fill_value=0.0
-    )
-    d_eff, a_val, _, _, logdet = _metrics(X, Xp.to_numpy(float))
-    spv = prediction_variance(design, formula, pts)
+    X, Xp = _design_matrices(design, formula, pts)
+    spv = _scaled_variance(X, Xp)
+    d_eff, a_val, _, _, logdet = _metrics(X, Xp)
     n, p = X.shape
     return pd.Series(
         {

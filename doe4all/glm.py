@@ -16,7 +16,7 @@ from numpy.typing import ArrayLike
 from scipy import special, stats
 
 from doe4all import _linmodel
-from doe4all._formula import build_model_matrix, parse_formula
+from doe4all._formula import ModelSpec
 from doe4all._validate import check_dataframe, check_int, require_columns
 
 _EPS = np.finfo(float).eps
@@ -143,6 +143,7 @@ class GLMResult:
     weights: np.ndarray
     cov: np.ndarray
     dispersion_estimated: bool = False
+    model_spec: ModelSpec | None = None
 
     def summary(self, digits: int = 4) -> str:
         """Readable text summary of this result (``str(result)`` is the same)."""
@@ -200,7 +201,8 @@ def glm(
         )
     lk = _LINKS[link]
     require_columns(data, [response])
-    X_df, _ = build_model_matrix(data, formula)
+    spec = ModelSpec.from_data(data, formula)
+    X_df, _ = spec.matrix(data)
     X = X_df.to_numpy(float)
     y = data[response].to_numpy(float)
     n, p = X.shape
@@ -306,8 +308,7 @@ def glm(
         index=X_df.columns,
     )
 
-    _, intercept = parse_formula(formula)
-    if intercept:
+    if spec.intercept:
         mu0 = np.full(n, np.sum(w * y) / np.sum(w))
         if off.any():
             mu0 = _null_with_offset(family, lk, y, w, off)
@@ -333,6 +334,7 @@ def glm(
         formula, family, link, coefs, dev, null_dev, df_resid, float(dispersion), ll,
         float(-2 * ll + 2 * k), float(-2 * ll + k * np.log(n)), it, converged,
         mu, eta, X_df, response, y, w, cov, dispersion_estimated=bool(estimate),
+        model_spec=spec,
     )  # fmt: skip
 
 
@@ -357,11 +359,19 @@ def _null_with_offset(family, lk, y, w, off):
 def predict_glm(
     result: GLMResult, newdata: pd.DataFrame, kind: str = "response"
 ) -> np.ndarray:
-    """Predict from a fitted GLM: ``kind`` is ``"response"`` (mean) or ``"link"``."""
+    """Predict a GLM mean (``"response"``) or linear predictor (``"link"``).
+
+    Factor levels must have been observed in the original fit.
+    """
     if kind not in ("response", "link"):
         raise ValueError("kind must be 'response' or 'link'")
-    X = build_model_matrix(newdata, result.formula)[0]
-    X = X.reindex(columns=result.coefficients.index, fill_value=0.0)
+    spec = result.model_spec
+    if spec is None:
+        # Older GLM results do not retain the original categorical predictors.
+        spec = ModelSpec.from_data(newdata, result.formula)
+        if spec.levels or any("[" in name for name in result.coefficients.index):
+            raise ValueError("refit the GLM to recover the original factor levels")
+    X, _ = spec.matrix(newdata)
     eta = X.to_numpy(float) @ result.coefficients["estimate"].to_numpy()
     return eta if kind == "link" else _LINKS[result.link].inv(eta)
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from dataclasses import dataclass
 from typing import Iterable
 
 import numpy as np
@@ -75,8 +76,13 @@ def term_name(term: tuple[str, ...]) -> str:
     return ":".join(term)
 
 
+def _tokens(terms: Iterable[tuple[str, ...]]) -> Iterable[str]:
+    """Distinct tokens in formula order, including those used only in interactions."""
+    return dict.fromkeys(itertools.chain.from_iterable(terms))
+
+
 def _factor_columns(
-    data: pd.DataFrame, token: str, categorical: set[str], coding: str = "treatment"
+    data: pd.DataFrame, token: str, levels: tuple[object, ...] | None, coding: str
 ) -> list[tuple[str, np.ndarray]]:
     m = _I_RE.match(token)
     if m:
@@ -84,19 +90,71 @@ def _factor_columns(
         if var not in data.columns:
             raise KeyError(var)
         return [(token, data[var].to_numpy(float) ** power)]
-    if token not in data.columns:
-        raise KeyError(token)
     col = data[token]
-    if token in categorical or not pd.api.types.is_numeric_dtype(col):
-        levels = sorted(col.dropna().unique(), key=lambda v: str(v))
-        if coding == "sum":
-            last = (col == levels[-1]).to_numpy(float)
-            return [
-                (f"{token}[{lv}]", (col == lv).to_numpy(float) - last)
-                for lv in levels[:-1]
-            ]
-        return [(f"{token}[{lv}]", (col == lv).to_numpy(float)) for lv in levels[1:]]
-    return [(token, col.to_numpy(float))]
+    if levels is None:
+        return [(token, col.to_numpy(float))]
+    codes = pd.Index(levels, tupleize_cols=False).get_indexer(col)
+    if (codes < 0).any():
+        unknown = col[codes < 0].unique().tolist()
+        raise ValueError(f"unknown or missing levels for factor {token!r}: {unknown}")
+    if coding == "sum":
+        last = (codes == len(levels) - 1).astype(float)
+        return [
+            (f"{token}[{lv}]", (codes == i) - last) for i, lv in enumerate(levels[:-1])
+        ]
+    return [
+        (f"{token}[{lv}]", (codes == i).astype(float))
+        for i, lv in enumerate(levels[1:], start=1)
+    ]
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    """Formula and ordered factor levels shared by fitting and prediction."""
+
+    terms: tuple[tuple[str, ...], ...]
+    intercept: bool
+    levels: dict[str, tuple[object, ...]]
+    coding: str
+
+    @classmethod
+    def from_data(
+        cls,
+        data: pd.DataFrame,
+        formula: str,
+        categorical: Iterable[str] = (),
+        coding: str = "treatment",
+    ) -> ModelSpec:
+        terms, intercept = parse_formula(formula)
+        cat = set(categorical)
+        levels = {}
+        for token in _tokens(terms):
+            if _I_RE.match(token):
+                continue
+            col = data[token]
+            if token in cat or not pd.api.types.is_numeric_dtype(col):
+                levels[token] = tuple(sorted(col.dropna().unique(), key=str))
+        return cls(tuple(terms), intercept, levels, coding)
+
+    def matrix(self, data: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+        """Encode each token once, then form interactions in formula order."""
+        factors = {
+            tok: _factor_columns(data, tok, self.levels.get(tok), self.coding)
+            for tok in _tokens(self.terms)
+        }
+        cols: dict[str, np.ndarray] = {}
+        owner: list[str] = []
+        if self.intercept:
+            cols["Intercept"] = np.ones(len(data))
+            owner.append("Intercept")
+        for term in self.terms:
+            for combo in itertools.product(*(factors[tok] for tok in term)):
+                name = ":".join(n for n, _ in combo)
+                if name in cols:
+                    raise ValueError(f"ambiguous model column {name!r}")
+                cols[name] = np.prod([v for _, v in combo], axis=0)
+                owner.append(term_name(term))
+        return pd.DataFrame(cols, index=data.index), owner
 
 
 def build_model_matrix(
@@ -106,18 +164,4 @@ def build_model_matrix(
     coding: str = "treatment",
 ) -> tuple[pd.DataFrame, list[str]]:
     """Build the model matrix. Returns (X, term_of_column)."""
-    terms, intercept = parse_formula(formula)
-    cat = set(categorical)
-    cols: dict[str, np.ndarray] = {}
-    owner: list[str] = []
-    if intercept:
-        cols["Intercept"] = np.ones(len(data))
-        owner.append("Intercept")
-    for term in terms:
-        parts = [_factor_columns(data, tok, cat, coding) for tok in term]
-        for combo in itertools.product(*parts):
-            name = ":".join(n for n, _ in combo)
-            vec = np.prod([v for _, v in combo], axis=0)
-            cols[name] = vec
-            owner.append(term_name(term))
-    return pd.DataFrame(cols, index=data.index), owner
+    return ModelSpec.from_data(data, formula, categorical, coding).matrix(data)

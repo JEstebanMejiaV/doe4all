@@ -76,7 +76,7 @@ rng = np.random.default_rng(31)
 # personal biases, and the caliper repeats to about 0.004 mm.
 
 # %%
-parts, operators, repeats = 10, ["Ana", "Beto", "Carla"], 2
+parts, operators, repeats = 10, ["Juanito", "Peranito", "Sultanita"], 2
 part_true = rng.normal(10.00, 0.045, parts)  # real part-to-part variation
 operator_bias = dict(zip(operators, rng.normal(0, 0.003, 3)))
 
@@ -97,9 +97,9 @@ study.head(8)
 
 # %%
 fig, axes = plt.subplots(1, 2, figsize=(13, 4.2))
-colors = {"Ana": "C0", "Beto": "C1", "Carla": "C2"}
+colors = {"Juanito": "C0", "Peranito": "C1", "Sultanita": "C2"}
 for op, grp in study.groupby("operator"):
-    axes[0].scatter(grp["part"] + {"Ana": -0.15, "Beto": 0, "Carla": 0.15}[op], grp["diameter"],
+    axes[0].scatter(grp["part"] + {"Juanito": -0.15, "Peranito": 0, "Sultanita": 0.15}[op], grp["diameter"],
                     c=colors[op], label=op, s=40, edgecolor="k", alpha=0.85)
 axes[0].set_xticks(range(1, 11))
 axes[0].set_xlabel("Part")

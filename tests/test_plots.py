@@ -66,6 +66,17 @@ def test_balance_plot():
     assert plots.balance_plot(tab, tab) is not None
 
 
+def test_balance_plot_labels_separated_groups_without_a_zero_marker():
+    t = [0, 0, 1, 1]
+    with pytest.warns(UserWarning, match="separation"):
+        before = d.balance_table(pd.DataFrame({"arm": t}), t)
+    after = d.balance_table(pd.DataFrame({"arm": [0, 1, 0, 1]}), t)
+    ax = plots.balance_plot(before, after)
+    assert "separated before" in ax.get_yticklabels()[0].get_text()
+    assert len(ax.collections[0].get_offsets()) == 0
+    assert len(ax.collections[1].get_offsets()) == 1
+
+
 def test_import_error_without_matplotlib(monkeypatch):
     real = builtins.__import__
 
@@ -85,6 +96,7 @@ def test_pareto_and_fds_plots():
     )["effect"]
     ax = plots.pareto_plot(eff, margin=1.0)
     assert len(ax.patches) == len(eff)
+    assert not plots.pareto_plot(eff, margin=np.nan).lines
     heights = [p.get_height() for p in ax.patches]
     assert heights == sorted(heights, reverse=True)
     design = d.central_composite(2, center=3)

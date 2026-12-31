@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -5,6 +7,7 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 
 import doe4all as d
+from doe4all import observational
 
 
 @st.composite
@@ -60,9 +63,18 @@ def test_matching_brute_force(ps, seed, caliper):
         dist = np.abs(ps[controls] - ps[int(row["treated_idx"])])
         assert t[int(row["control_idx"])] == 0
         assert row["distance"] == pytest.approx(dist.min())
-    mc = d.match_nearest(ps, t, caliper=caliper)
+    kept = int((m["distance"] <= caliper).sum())
+    if not kept:
+        with pytest.raises(ValueError, match="no.*caliper"):
+            d.match_nearest(ps, t, caliper=caliper)
+        return
+    if kept < len(m):
+        with pytest.warns(UserWarning, match="caliper"):
+            mc = d.match_nearest(ps, t, caliper=caliper)
+    else:
+        mc = d.match_nearest(ps, t, caliper=caliper)
     assert (mc["distance"] <= caliper).all()
-    assert len(mc) == int((m["distance"] <= caliper).sum())
+    assert len(mc) == kept
 
 
 # Feature: doe-library, Property 28: Estimator identities
@@ -160,3 +172,140 @@ def test_treatment_must_be_binary_with_both_groups(bad):
         d.match_nearest([0.1, 0.2, 0.3, 0.4], bad)
     with pytest.raises(ValueError):
         d.ate_ipw([1, 2, 3, 4], bad, [0.5] * 4)
+    with pytest.raises(ValueError):
+        d.standardized_mean_difference([1, 2, 3, 4], bad)
+
+
+@pytest.mark.parametrize("weights", [None, [1, 3, 2, 1, 4, 2]])
+def test_balance_distinguishes_equal_constants_from_separation(weights):
+    t = [0, 0, 0, 1, 1, 1]
+    X = pd.DataFrame({"same": [0.1] * 6, "arm": t})
+    assert d.standardized_mean_difference(X["same"], t, weights) == 0
+    with pytest.warns(UserWarning, match="separation"):
+        assert np.isnan(d.standardized_mean_difference(t, t, weights))
+    with pytest.warns(UserWarning, match="arm"):
+        table = d.balance_table(X, t, weights)
+    assert table.loc["same", "smd"] == 0
+    assert np.isnan(table.loc["arm", "smd"])
+    assert table.attrs["separated"] == ["arm"]
+
+
+@pytest.mark.parametrize(
+    "weights",
+    [[1], [1, 1, -1, 1], [1, 1, np.inf, 1], [1, 1, np.nan, 1], [0, 0, 1, 1]],
+)
+def test_invalid_balance_weights(weights):
+    x, t = [1, 2, 3, 4], [0, 0, 1, 1]
+    with pytest.raises(ValueError, match="weights"):
+        d.standardized_mean_difference(x, t, weights)
+    with pytest.raises(ValueError, match="weights"):
+        d.balance_table(pd.DataFrame({"x": x}), t, weights)
+
+
+@pytest.mark.parametrize("bad", [[0.5], [0.2, np.nan], [0.2, np.inf], [[0.2], [0.6]]])
+def test_invalid_observation_vectors(bad):
+    t, ps = [0, 1], [0.5, 0.5]
+    with pytest.raises(ValueError, match="y"):
+        d.ate_ipw(bad, t, ps)
+    with pytest.raises(ValueError, match="y"):
+        d.ate_stratified(bad, t, ps)
+    with pytest.raises(ValueError, match="x"):
+        d.standardized_mean_difference(bad, t)
+
+
+@pytest.mark.parametrize("bad", [[0.5], [-0.01, 0.5], [0.5, 1.01], [0.5, np.nan]])
+def test_invalid_propensities_before_clipping(bad):
+    t, y = [0, 1], [2, 5]
+    with pytest.raises(ValueError, match="ps"):
+        d.ate_ipw(y, t, bad)
+    with pytest.raises(ValueError, match="ps"):
+        d.ate_aipw(y, pd.DataFrame({"x": y}), t, bad)
+    with pytest.raises(ValueError, match="ps"):
+        d.ate_stratified(y, t, bad)
+    with pytest.raises(ValueError, match="ps"):
+        d.match_nearest(bad, t)
+
+
+def test_no_common_support_cannot_be_fixed_by_clipping():
+    t, y, ps = [0, 0, 1, 1], [1, 2, 3, 4], [0.001, 0.002, 0.998, 0.999]
+    with pytest.raises(ValueError, match="overlap"):
+        d.ate_ipw(y, t, ps)
+    with pytest.raises(ValueError, match="overlap"):
+        d.ate_aipw(y, pd.DataFrame({"x": y}), t, ps)
+
+
+@pytest.mark.parametrize("clip", [-0.01, 0.5, 1.0, np.nan])
+def test_invalid_clipping_limits(clip):
+    with pytest.raises(ValueError, match="clip"):
+        d.ate_ipw([1, 2], [0, 1], [0.5, 0.5], clip=clip)
+
+
+@pytest.mark.parametrize("x", [[1.0], [1.0, np.nan], [np.inf, 1.0]])
+def test_invalid_covariates(x):
+    X, t = pd.DataFrame({"x": x}), [0, 1]
+    with pytest.raises(ValueError, match="X"):
+        d.propensity_scores(X, t)
+    with pytest.raises(ValueError, match="X"):
+        d.ate_aipw([1, 2], X, t, [0.5, 0.5])
+    with pytest.raises(ValueError, match="X"):
+        d.balance_table(X, t)
+
+
+def test_failed_propensity_fit(monkeypatch):
+    result = SimpleNamespace(success=False, message="precision loss", x=np.zeros(2))
+    monkeypatch.setattr(observational.optimize, "minimize", lambda *a, **k: result)
+    with pytest.raises(ValueError, match="converge.*precision loss"):
+        d.propensity_scores(pd.DataFrame({"x": [1, 2]}), [0, 1])
+    result.success = True
+    result.x[0] = np.inf
+    with pytest.raises(ValueError, match="finite"):
+        d.propensity_scores(pd.DataFrame({"x": [1, 2]}), [0, 1])
+
+
+def test_stratification_reports_excluded_units_and_renormalizes():
+    y, ps = [1, 2, 4, 8], [0.1, 0.2, 0.5, 0.6]
+    with pytest.warns(UserWarning, match="1.*strat.*2 of 4"):
+        effect = d.ate_stratified(y, [0, 0, 1, 0], ps, n_strata=2)
+    assert effect == -4.0
+    with pytest.raises(ValueError, match="no stratum"):
+        d.ate_stratified(y, [0, 0, 1, 1], ps, n_strata=2)
+
+
+def test_caliper_reports_which_treated_are_matched():
+    with pytest.warns(UserWarning, match="1 of 2"):
+        m = d.match_nearest([0.2, 0.21, 0.9], [0, 1, 1], caliper=0.02)
+    assert m["treated_idx"].tolist() == [1]
+    with pytest.raises(ValueError, match="caliper"):
+        d.match_nearest([0.2, 0.21], [0, 1], caliper=np.nan)
+
+
+def test_bootstrap_reports_failed_and_nonfinite_replicates():
+    results = iter([None, np.nan, 1, 3])
+
+    def estimate(_):
+        value = next(results)
+        if value is None:
+            raise ValueError("no control")
+        return value
+
+    with pytest.warns(UserWarning, match="2 of 4.*failed"):
+        interval = d.bootstrap_ci(estimate, [1, 2], n_boot=4, level=0.5)
+    assert interval == pytest.approx((1.5, 2.5))
+    for estimates in ([1.0, np.inf], [np.nan, np.nan]):
+        vals = iter(estimates)
+        with pytest.raises(ValueError, match="at least 2"):
+            d.bootstrap_ci(lambda _: next(vals), [1, 2], n_boot=2)
+
+
+@pytest.mark.parametrize("bad", [[], [1], [1, 2, 3], [np.nan, 1], [np.inf, 0]])
+def test_bootstrap_validates_before_resampling(bad):
+    with pytest.raises(ValueError):
+        d.bootstrap_ci(lambda *args: pytest.fail("estimator called"), [1, 2], bad)
+
+
+def test_did_rejects_incomplete_data_before_aggregation():
+    df = pd.DataFrame({"t": [0, 0, 1, 1], "p": [0, 1, 0, 1], "y": [1, 2, 3, 4]})
+    with pytest.raises(ValueError, match="y"):
+        d.diff_in_diff(df.assign(y=[1, 2, 3, np.nan]), "y", "t", "p")
+    with pytest.raises(ValueError, match="t"):
+        d.diff_in_diff(df.assign(t=[0, 0, 1, 1.5]), "y", "t", "p")

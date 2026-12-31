@@ -7,9 +7,8 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
-from doe4all._formula import build_model_matrix
 from doe4all._validate import check_dataframe, check_int
-from doe4all.optimal import _check_criterion, _exchange, _objective
+from doe4all.optimal import _check_criterion, _design_matrices, _exchange, _objective
 
 
 def _check_coded(design: pd.DataFrame) -> None:
@@ -96,8 +95,8 @@ def augment_d_optimal(
 
     The additions are chosen greedily and then refined by exchange so that the
     combined design is optimal for ``criterion`` (``"D"``, ``"A"``, ``"I"`` or
-    ``"G"``). The existing runs come first in the result. This supports
-    sequential experimentation: run, analyze, then add the most informative runs.
+    ``"G"``). The existing runs come first in the result. Candidate levels for
+    categorical predictors must already occur in the existing design.
     """
     check_dataframe("existing", existing)
     check_dataframe("candidates", candidates)
@@ -108,11 +107,7 @@ def augment_d_optimal(
     if missing:
         raise KeyError(missing[0])
     cand = candidates[cols].reset_index(drop=True)
-    Xe = build_model_matrix(existing, formula)[0]
-    Xc = build_model_matrix(cand, formula)[0].reindex(
-        columns=Xe.columns, fill_value=0.0
-    )
-    Xe, Xc = Xe.to_numpy(float), Xc.to_numpy(float)
+    Xe, Xc = _design_matrices(existing, formula, cand)
     p = Xc.shape[1]
     sigma = Xc.T @ Xc / len(Xc)
     m_fixed = Xe.T @ Xe

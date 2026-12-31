@@ -116,12 +116,15 @@ def rsm_summary(r: Any, digits: int = 4) -> str:
 
 
 def lenth_summary(r: Any, digits: int = 4) -> str:
+    active = ", ".join(map(str, r.active)) or "none"
+    if r.pse == 0:
+        active = "unavailable (zero pseudo standard error)"
     stats = key_values(
         [
             ("Pseudo standard error", r.pse),
             ("Margin of error", r.margin_of_error),
             ("Simultaneous margin", r.simultaneous_margin),
-            ("Active effects", ", ".join(map(str, r.active)) or "none"),
+            ("Active effects", active),
         ],
         digits,
     )
@@ -247,7 +250,9 @@ def power_summary(r: Any, digits: int = 4) -> str:
             [
                 ("Power", r.power),
                 ("95% CI (Wilson)", f"({r.ci[0]:.{digits}g}, {r.ci[1]:.{digits}g})"),
-                ("Simulations", r.n_sim),
+                ("Simulations (denominator)", r.n_sim),
+                ("Valid tests", r.n_valid),
+                ("Failed tests", r.n_failed),
                 ("Alpha", r.alpha),
             ],
             digits,
