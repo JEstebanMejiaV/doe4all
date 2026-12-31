@@ -70,11 +70,21 @@ def _safe_inverse(Ms: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         return inv, good
 
 
+def _numerically_full_rank(Ms: np.ndarray) -> np.ndarray:
+    """Return a scale-aware full-rank mask for information matrices."""
+    try:
+        singular = np.linalg.svd(Ms, compute_uv=False)
+    except np.linalg.LinAlgError:
+        return np.zeros(len(Ms), dtype=bool)
+    tolerance = np.finfo(float).eps * Ms.shape[-1] * singular[:, 0]
+    return singular[:, -1] > tolerance
+
+
 def _objective(Ms: np.ndarray, criterion: str, Xc: np.ndarray, sigma: np.ndarray):
     """Value to minimize for a batch of information matrices (inf if singular)."""
     b = Ms.shape[0]
     sign, logdet = np.linalg.slogdet(Ms)
-    ok = (sign > 0) & np.isfinite(logdet)
+    ok = (sign > 0) & np.isfinite(logdet) & _numerically_full_rank(Ms)
     out = np.full(b, np.inf)
     if not ok.any():
         return out

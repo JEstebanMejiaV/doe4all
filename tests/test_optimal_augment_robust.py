@@ -136,6 +136,14 @@ def test_optimal_design_accepts_valid_small_scale_factors():
     assert len(result.design) == 4
 
 
+def test_optimal_design_does_not_return_near_singular_design():
+    candidates = doe.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
+    result = doe.optimal_design(candidates, "a + b + a:b", 6, criterion="I", seed=1)
+    X = doe.optimal._design_matrices(result.design, "a + b + a:b", result.design)[0]
+    assert np.linalg.matrix_rank(X) == 4
+    assert np.isfinite(doe.fds_curve(result.design, "a + b + a:b", seed=1)["spv"]).all()
+
+
 def test_vectorized_d_optimal_is_fast_enough():
     cand = doe.full_factorial(
         {n: np.linspace(-1, 1, 5) for n in "abcd"}
