@@ -1,10 +1,11 @@
 # doe4all
 
-[![PyPI](https://img.shields.io/pypi/v/doe4all.svg)](https://pypi.org/project/doe4all/)
+[![Version](https://img.shields.io/pypi/v/doe4all?label=version)](https://pypi.org/project/doe4all/)
+[![GitHub Release](https://img.shields.io/github/v/release/JEstebanMejiaV/doe4all)](https://github.com/JEstebanMejiaV/doe4all/releases)
 [![Python](https://img.shields.io/pypi/pyversions/doe4all.svg)](https://pypi.org/project/doe4all/)
 [![CI](https://github.com/JEstebanMejiaV/doe4all/actions/workflows/ci.yml/badge.svg)](https://github.com/JEstebanMejiaV/doe4all/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-online-4c8bf5.svg)](https://jestebanmejiav.github.io/doe4all/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/JEstebanMejiaV/doe4all/blob/main/LICENSE)
 
 **doe4all** is a Python package for planning, running and analyzing experiments and
 observational studies. It takes you from a question and a budget to a randomized run
@@ -29,8 +30,10 @@ pip install doe4all
 pip install "doe4all[plots]"   # adds matplotlib plots
 ```
 
-Python 3.10 or later is supported. The examples below use the conventional alias
-`import doe4all as doe`.
+Python 3.10 or later is supported. The project is currently **alpha software**: the API
+may change before `1.0.0`, and compatibility changes are recorded in the
+[change log](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md).
+The examples below use the conventional alias `import doe4all as doe`.
 
 ## Everyday questions in 30 seconds
 
@@ -56,7 +59,12 @@ The module also provides `compare_before_after`, `compare_settings` and
 `how_many_trials`. See the [everyday experiments guide](https://jestebanmejiav.github.io/doe4all/personal/)
 or open the [personal quickstart in Google Colab](https://colab.research.google.com/github/JEstebanMejiaV/doe4all/blob/main/docs/notebooks/12-personal-quickstart.ipynb).
 
-## A complete technical experiment
+## A complete technical experiment (available from 0.3.0)
+
+> The current PyPI release is `0.2.1`. The planning APIs used in this section
+> (`StudySpec`, `propose_designs` and `randomized_factorial`) are available from
+> `doe4all 0.3.0`. Install the unreleased code from `main` only if you need them
+> before the next PyPI release.
 
 The goal: find the temperature and pressure that make a molded part strongest, with a
 budget of 12 parts.
@@ -220,11 +228,26 @@ The [documentation site](https://jestebanmejiav.github.io/doe4all/) has the guid
 API reference and the case studies. The test suite runs every Python example in `docs/`
 and in this README, so the examples stay in sync with the code.
 
-## Contributing
+## Scope and limitations
 
-Bug reports and feature requests are welcome in the
-[issue tracker](https://github.com/JEstebanMejiaV/doe4all/issues). To report a
-vulnerability, follow the [security policy](SECURITY.md).
+- The project is alpha software. Public APIs may change before `1.0.0`.
+- The `0.3.0` planning layer proposes and compares designs, but it cannot guarantee
+  that physical runs are independent. The experimental procedure must enforce that.
+- Power calculations for dependent observations and complex sequential designs are
+  not automatic. Use the validated methods in `doe4all.power` and
+  `doe4all.simulation`, or plan those extensions separately.
+- Observational estimates depend on assumptions such as exchangeability, positivity
+  and a correctly specified model. Matching or weighting does not prove causality.
+- A design can be statistically valid and still be infeasible in the process. Check
+  physical limits, changeover costs, missing runs and the unit of randomization before
+  collecting data.
+
+## Releases and citation
+
+- [Release notes](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md)
+- [GitHub Releases](https://github.com/JEstebanMejiaV/doe4all/releases)
+- [How to cite doe4all](https://github.com/JEstebanMejiaV/doe4all/blob/main/CITATION.cff)
+
 
 To work on the code:
 
@@ -241,6 +264,16 @@ the full checks, notebook builds and the release process. Pull requests run lint
 checks, the documentation build and tests on Python 3.10, 3.12 and 3.15 (Ubuntu) and
 3.12 (Windows). The full 3.10–3.15 matrix and macOS run on `main` and weekly.
 
+## Contributing
+
+Bug reports and feature requests are welcome in the
+[issue tracker](https://github.com/JEstebanMejiaV/doe4all/issues). Development setup,
+tests, documentation and release instructions are in
+[`CONTRIBUTING.md`](https://github.com/JEstebanMejiaV/doe4all/blob/main/CONTRIBUTING.md)
+and the [development guide](https://jestebanmejiav.github.io/doe4all/development/).
+For vulnerabilities, follow the
+[security policy](https://github.com/JEstebanMejiaV/doe4all/blob/main/SECURITY.md).
+
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](https://github.com/JEstebanMejiaV/doe4all/blob/main/LICENSE).
