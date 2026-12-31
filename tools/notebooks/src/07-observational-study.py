@@ -40,6 +40,8 @@
 %matplotlib inline
 %config InlineBackend.figure_format = "png"
 
+import warnings
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -106,7 +108,7 @@ print(f"naive difference          : {naive:+.3f}")
 
 # %% [markdown]
 # The program group has a *higher* readmission rate (by about 8 points). It looks harmful,
-# yet the true effect is a reduction of 5 points. The program enrolled sicker patients:
+# yet the simulated average is a reduction of 4.9 points. The program enrolled sicker patients:
 # **confounding by indication**. Any honest analysis must compare similar patients.
 #
 # ## 2. The propensity score
@@ -174,10 +176,13 @@ fig.tight_layout()
 #   provided their scores differ by at most 0.02. A control can be used repeatedly.
 
 # %%
-pairs = doe.match_nearest(ps, program, caliper=0.02)
+with warnings.catch_warnings(record=True) as notices:
+    warnings.simplefilter("always")
+    pairs = doe.match_nearest(ps, program, caliper=0.02)
+for notice in notices:
+    print(notice.message)
 matched = readmitted[pairs["treated_idx"]].mean() - readmitted[pairs["control_idx"]].mean()
-print(f"{len(pairs)} of {int(program.sum())} enrolled patients matched within a caliper of 0.02")
-print(f"{pairs['control_idx'].nunique()} distinct controls, {program.sum() - len(pairs)} unmatched patients")
+print(f"{len(pairs)} pairs use {pairs['control_idx'].nunique()} distinct controls")
 assert (pairs["distance"] <= 0.02).all()
 
 estimates = pd.Series(
@@ -235,7 +240,8 @@ print({k: tuple(round(v, 3) for v in val) for k, val in ci.items()})
 
 # %% [markdown]
 # The naive estimate is on the wrong side of zero. The adjusted estimates cluster near the
-# true −0.05, and the 95 % intervals (bars) exclude zero and contain the truth. The
+# simulated population average of −0.049. The two 95 % intervals exclude zero and
+# contain that value. The
 # program reduces readmissions by roughly 2 to 8 percentage points.
 #
 # **What the method cannot do.** It adjusts only for covariates that were *measured*. If
@@ -360,7 +366,7 @@ print(f"effect of the price cut: {did_fit.coefficients.loc['treated', 'estimate'
 # ## What to do next
 #
 # 1. Make enrollment depend on a hidden variable too (add a term to `enroll_logit` that you
-#    exclude from `patients`) and see how far the estimates drift from −0.05.
+#    exclude from `patients`) and see how far the estimates drift from `truth`.
 # 2. Remove `caliper=0.02` from `match_nearest`: how many pairs now have poor matches?
 # 3. Make the treated stores' trend steeper (add `0.2 * week * treated`) and rerun the
 #    parallel-trends check.

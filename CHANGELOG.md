@@ -5,10 +5,34 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
-- Improve the README with installation guidance, scope, limitations and release links.
-- Add contributor and citation metadata.
+## [0.3.1] - Unreleased
 
-## [0.3.0] - Unreleased
+### Fixed
+
+- Planning proposals now reject candidate designs that violate factor limits,
+  prohibited levels or prohibited combinations.
+- Interaction planning allocates enough runs for the requested main-effect and
+  two-factor-interaction model before trying a D-optimal candidate.
+- Decimal run costs no longer lose an available run because of float floor-division
+  rounding.
+- Optimal-design searches accept full-rank designs whose determinant is small only
+  because the factor units are small.
+
+### Changed
+
+- Screening proposals use declared working levels, while response-surface proposals
+  use declared physical limits when available.
+- Central-composite and Box-Behnken factor counts now use the same integer validation as
+  the other design generators.
+- Positive numeric arguments reject infinite values, including axial-point constants.
+- New study cards and citation metadata report version `0.3.1`.
+
+### Documentation
+
+- Updated the observational-study and sequential-experimentation notebooks with clearer
+  warnings, retained historical responses and common-grid prediction comparisons.
+
+## [0.3.0] - 2026-12-31
 
 ### Added
 
@@ -26,6 +50,8 @@ minor releases may include API changes before `1.0.0`.
 
 - Added the design planning API reference and an end-to-end temperature-pressure example.
 - Standardized public examples on `import doe4all as doe`.
+- Improved the README with installation guidance, scope, limitations and release links.
+- Added contributor and citation metadata.
 
 ## [0.2.1]
 
@@ -38,7 +64,8 @@ minor releases may include API changes before `1.0.0`.
 - Added personal experiment helpers and the associated quickstart notebook.
 - Expanded the technical design, analysis and model APIs.
 
-[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.3.1
 [0.3.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.3.0
 [0.2.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.2.1
 [0.2.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.2.0

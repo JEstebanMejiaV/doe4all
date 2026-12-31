@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import numbers
 from typing import Iterable
 
@@ -27,7 +28,7 @@ def check_open_unit(name: str, value) -> float:
 def check_positive(name: str, value) -> float:
     if not isinstance(value, numbers.Real) or isinstance(value, bool):
         raise TypeError(f"{name} must be a real number, got {type(value).__name__}")
-    if not float(value) > 0:
+    if not math.isfinite(float(value)) or not float(value) > 0:
         raise ValueError(f"{name} must be > 0, got {value}")
     return float(value)
 

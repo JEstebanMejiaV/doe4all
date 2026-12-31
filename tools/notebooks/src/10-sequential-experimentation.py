@@ -6,7 +6,7 @@
 # | **Industry** | Semiconductor manufacturing, any process with many settings and expensive runs |
 # | **Question** | Which of seven tool settings drive the etch rate, and where is the best operating point? |
 # | **Methods** | Resolution III screening, fold-over, stepwise model search, response surface from an existing design, optimal augmentation |
-# | **Library functions** | `fractional_factorial`, `alias_structure`, `foldover`, `select_model`, `add_axial_points`, `augment_d_optimal`, `design_criteria`, `fds_curve`, `rsm_fit` |
+# | **Library functions** | `fractional_factorial`, `alias_structure`, `foldover`, `select_model`, `add_axial_points`, `augment_d_optimal`, `design_criteria`, `fds_curve`, `fit`, `predict_interval` |
 #
 # ## Question
 #
@@ -135,7 +135,9 @@ print("the temp column equals power x pressure:", same)
 # %%
 both = doe.foldover(stage1[factors])  # 16 runs; 'block' is 1 (original) or 2 (fold-over)
 both["day"] = both["block"].map({1: -1.0, 2: 1.0})
-both["etch"] = etch(both, day=np.where(both["block"] == 2, 8.0, 0.0))
+mirror = both.loc[both["block"] == 2]
+both["etch"] = np.r_[stage1["etch"], etch(mirror, day=8.0)]
+np.testing.assert_array_equal(both.loc[both["block"] == 1, "etch"], stage1["etch"])
 
 main = doe.fit(both, "etch", " + ".join(factors) + " + day")
 main.coefficients[["estimate", "p_value"]].round(3)
@@ -152,21 +154,19 @@ ax.bar(x + 0.2, comparison.loc[factors, "stage 2 (16 runs)"], width=0.4, label="
 ax.axhline(0, color="k", lw=0.8)
 ax.set_xticks(x, factors)
 ax.set_ylabel("Estimated effect on etch rate (nm/min)")
-ax.set_title("The temperature effect disappears once the confounding is broken")
+ax.set_title("The temperature contrast shrinks after the fold-over")
 ax.legend()
 fig.tight_layout()
 
 # %% [markdown]
-# Compare the bars. Power and pressure keep their large effects, but **temperature falls
-# from +49 to about -7** (it is statistically indistinguishable from zero, p about 0.7),
-# and the minor factors (bias, spacing, time) stay near zero. The temperature "effect" was
-# an illusion created by the confounding with power × pressure.
+# Only the eight mirror runs received new measurements. Power and pressure still
+# have large effects. The temperature contrast dropped from about 49 to 5.6 nm/min.
+# Attributing the original signal to temperature alone would have overstated it.
 #
 # Let a **forward search** propose a model from the main effects and interactions. It
-# respects hierarchy (an interaction is only added after its parents). With only 16 runs,
-# information criteria such as AIC and BIC reward almost every extra term (the search
-# refuses models with fewer than three residual degrees of freedom, but still over-fits
-# noise), so we use partial F tests at the 5 % level, which are steadier on small designs.
+# respects hierarchy (an interaction is only added after its parents). With just
+# 16 runs, use the search for exploration. Its selection p-values cannot confirm
+# the terms selected on these same data.
 
 # %%
 chosen = doe.select_model(
@@ -175,155 +175,159 @@ chosen = doe.select_model(
 print(chosen.summary())
 
 # %% [markdown]
-# The search recovers **power, pressure and their interaction**, plus gas flow, a small
-# real effect. Because the interaction is no longer hidden in the `temp` column, you now
-# know what to model in the next stage.
+# The fold-over separates main effects from two-factor interactions. Some pairs
+# of interactions remain aliased. We will investigate power and pressure further
+# and hold the other settings at their midpoints during the new runs.
 #
 # ## Stage 3: add the runs a response surface needs
 #
-# The factors that matter are power and pressure. To model curvature, each needs at least
-# three levels. You already own the four corner runs (the points of the 2² factorial), so
-# *extend* them instead of starting again. Two options:
+# All 16 recorded runs project onto four power-pressure corners, but their other
+# settings differ. Keep every response and adjust for the other five main effects.
+# Two indicators let each day have its own intercept, with day 3 as the reference.
+# Assume the slopes are stable across days and the other settings act additively.
 #
-# - **A. A central composite design:** add 4 axial points and 3 center points.
-# - **B. Optimal augmentation:** let the computer pick the best 5 extra runs from a grid of
-#   candidates so that the combined design is D-optimal for the quadratic model.
+# Compare two ways to spend the same budget of seven additional wafers within
+# the same coded square [−1, 1]². Option A adds four face centers and three
+# independent center runs. Option B searches a grid for seven D-optimal additions.
 
 # %%
-quad = rsm_formula(["power", "pressure"])
-square = doe.full_factorial({"power": [-1.0, 1.0], "pressure": [-1.0, 1.0]})
-
-ccd = doe.add_axial_points(square, center=3)  # option A
-grid = doe.full_factorial(
-    {"power": np.linspace(-1.4, 1.4, 7), "pressure": np.linspace(-1.4, 1.4, 7)}
-)
-cheaper = doe.augment_d_optimal(square, grid, quad, n_add=5)  # option B
+axes_of_interest = ["power", "pressure"]
+controls = factors[2:] + ["day1", "day2"]
+formula = rsm_formula(axes_of_interest) + " + " + " + ".join(controls)
+history = both[factors].assign(day1=(both.block == 1).astype(int), day2=(both.block == 2).astype(int))
+fixed = dict.fromkeys(controls, 0.0)
+corners = history[axes_of_interest].drop_duplicates()
+extra = doe.add_axial_points(corners, face=True, center=3).iloc[len(corners):].assign(**fixed)
+ccd = pd.concat([history, extra], ignore_index=True)
+grid = doe.full_factorial({k: np.linspace(-1, 1, 9) for k in axes_of_interest}).assign(**fixed)
+optimal = doe.augment_d_optimal(history, grid, formula, n_add=7)
+region = doe.full_factorial({k: np.linspace(-1, 1, 101) for k in axes_of_interest}).assign(**fixed)
 
 rows = []
-for name, design in {"central composite": ccd, "optimal augmentation": cheaper}.items():
-    crit = doe.design_criteria(design, quad, seed=1)
+designs = {"A. Face-centered": ccd, "B. D-optimal search": optimal}
+for name, design in designs.items():
+    assert len(design) == 23
+    np.testing.assert_array_equal(design.iloc[:len(history)], history)
+    crit = doe.design_criteria(design, formula, region=region)
     rows.append({"design": name, "runs": len(design), "D-efficiency": crit["d_efficiency"],
-                 "G-efficiency": crit["g_efficiency"]})
+                 "mean SPV": crit["i_value"], "max SPV": crit["g_max"],
+                 "pure error df": len(design) - len(design.drop_duplicates())})
 pd.DataFrame(rows).set_index("design")
 
 # %%
 fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
-for ax, (name, design) in zip(axes[:2], {"A: central composite (11 runs)": ccd,
-                                           "B: optimal augmentation (9 runs)": cheaper}.items()):
-    ax.scatter(design["power"], design["pressure"], s=70, edgecolor="k", alpha=0.7)
-    ax.scatter(square["power"], square["pressure"], s=140, facecolors="none", edgecolors="red",
-               label="runs already done")
+for ax, (name, design) in zip(axes[:2], designs.items()):
+    counts = design.iloc[len(history):].groupby(axes_of_interest).size().reset_index(name="n")
+    ax.scatter(counts["power"], counts["pressure"], s=110 * counts["n"], edgecolor="k",
+               alpha=0.7, label="7 new runs (area = count)")
+    ax.scatter(corners["power"], corners["pressure"], s=230, facecolors="none",
+               edgecolors="red", label="16 prior runs")
     ax.set_xlabel("power (coded)")
     ax.set_ylabel("pressure (coded)")
     ax.set_title(name)
     ax.set_aspect("equal")
-    ax.legend(loc="lower right", fontsize=8)
-curves = {
-    "central composite": doe.fds_curve(ccd, quad, seed=1),
-    "optimal augmentation": doe.fds_curve(cheaper, quad, seed=1),
-}
+    ax.set_xlim(-1.15, 1.15)
+    ax.set_ylim(-1.15, 1.15)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), fontsize=8)
+curves = {name: doe.fds_curve(design, formula, region=region) for name, design in designs.items()}
 plots.fds_plot(curves, ax=axes[2])
 axes[2].set_title("Prediction variance across the region")
 fig.tight_layout()
 
 # %% [markdown]
-# **Left and middle:** both designs keep the four red corners and add points around them.
-# Option A places a symmetric ring of points plus three at the center; option B pushes its
-# five extra runs out to the edges and corners of the region, where D-optimal designs like
-# them, and puts none at the center (note it uses two fewer runs).
+# Red circles show the projections of the previous runs. The area of each filled
+# dot represents the number of new wafers at that setting. The fraction-of-design-
+# space curves compare scaled prediction variance (SPV) over the same 10,201 grid
+# points, with the controls fixed at the settings planned for day 3. Lower is better.
 #
-# **Right:** the *fraction of design space* plot shows, for each fraction of the region,
-# how large the scaled prediction variance is: a lower curve is better. The two criteria
-# **disagree** here, and it is worth understanding why. D-efficiency (table above) favors
-# option B (0.81 against 0.62): it estimates the *coefficients* of the model more
-# precisely per run. But the FDS curve is lower for option A over most of the region (the
-# blue curve is below the orange one up to about 85 % of the space): option A *predicts*
-# better in the interior, because it has runs there, while option B is slightly better
-# only in the extreme corners.
+# B has higher D-efficiency and a lower worst-case SPV. A has a lower mean SPV
+# and provides two pure-error degrees of freedom from three independent center
+# wafers. Choose A here to estimate pure error. If the priority were controlling
+# the largest prediction variance, B would be a better choice.
 #
-# So which one is better depends on what you need. Here we want to predict and optimize
-# inside the region, and a design with replicated center points has **pure-error degrees of
-# freedom** that let you *test* whether the model fits. Prefer A for that. Choose B when
-# runs are scarce and the coefficients matter most. We take A.
-#
-# Randomize and run:
+# Randomize only the seven new wafers. Keep the first 16 responses in their
+# original order, then fit the model used for the comparison.
 
 # %%
-ccd = doe.randomize(ccd, seed=5)
-ccd["etch"] = etch(ccd.assign(gas_flow=0.0, time=0.0))
-surface = doe.rsm_fit(ccd, "etch", ["power", "pressure"])
-print(surface.summary())
+new_runs = doe.randomize(ccd.iloc[len(history):], seed=5).drop(columns="run")
+new_runs["etch"] = etch(new_runs)
+all_runs = pd.concat([history.assign(etch=both["etch"]), new_runs], ignore_index=True)
+np.testing.assert_array_equal(all_runs["etch"].iloc[:16], both["etch"])
+assert len(all_runs) == 8 + 8 + 7
+fit = doe.fit(all_runs, "etch", formula)
+print(fit.summary())
 
 # %%
-print("Lack of fit:")
-display(doe.lack_of_fit(surface.fit))
+lack = doe.lack_of_fit(fit)
+assert lack.loc["Pure error", "df"] == 2
+lack
 
 # %% [markdown]
-# The lack-of-fit test (p about 0.3) shows no evidence that the quadratic model misses
-# structure, thanks to the replicated center points.
+# The lack-of-fit test gives p about 0.73, with just two pure-error degrees of
+# freedom. That is a weak check on the model. Day effects and curvature are hard
+# to distinguish because the extra levels were run only on day 3.
+#
+# The temperature coefficient stayed at 2.82, but its standard error fell from
+# 8.16 to 1.01 after modeling the interaction and curvature. Temperature and
+# spacing now have individual p-values below 0.05 even though neither appears
+# in the simulator. This is a useful warning about screening many terms and
+# reading exploratory p-values as confirmation.
 #
 # ## Decide the next stage
 #
-# We ask for the best predicted etch rate within the region we actually tested, and also
-# look at what the surface says about its stationary point.
+# Search the same square with the same fixed settings. The fitted model can
+# predict rates across this grid, including settings never observed together.
+# The interval below describes a single future wafer at the selected point under
+# the fitted model. It excludes the uncertainty from searching for that point.
 
 # %%
-fit = doe.fit(ccd, "etch", quad)
-best = doe.desirability(
-    {"etch": fit},
-    {"etch": doe.Target("max", low=350, high=520)},
-    {"power": (-1.41, 1.41), "pressure": (-1.41, 1.41)},
-)
-print(best.round(2).to_string())
-print("stationary point of the surface:", surface.stationary_point.round(2).to_dict())
+predicted = doe.predict(fit, region)
+best = region.iloc[[predicted.argmax()]].reset_index(drop=True)
+print(best[axes_of_interest].to_string(index=False))
+print(doe.predict_interval(fit, best, kind="prediction").round(2).to_string(index=False))
 
 # %%
 fig, ax = plt.subplots(figsize=(7, 5))
-plots.contour_plot(fit, "power", "pressure", ax=ax)
-ax.scatter(ccd["power"], ccd["pressure"], c="white", edgecolor="k", s=35, zorder=3, label="runs")
-ax.scatter([best["power"][0]], [best["pressure"][0]], marker="*", s=300, c="red", edgecolor="k",
-           zorder=4, label="best inside the region")
-ax.add_patch(plt.Rectangle((-1.41, -1.41), 2.82, 2.82, fill=False, ec="k", ls="--"))
-ax.set_title("Etch rate (nm/min): the best point sits on the edge of what was tested")
-ax.legend(loc="lower left")
+plots.contour_plot(fit, "power", "pressure", fixed=fixed, ax=ax)
+ax.scatter(corners["power"], corners["pressure"], facecolors="none", edgecolor="white",
+           s=100, label="Prior runs (other settings varied)", zorder=3)
+ax.scatter(new_runs["power"], new_runs["pressure"], c="white", edgecolor="k",
+           s=35, label="Day 3 runs", zorder=3)
+ax.scatter(best["power"], best["pressure"], marker="*", s=260, c="red", edgecolor="k",
+           zorder=4, label="Best grid prediction")
+ax.set_xlim(-1.08, 1.08)
+ax.set_ylim(-1.08, 1.08)
+ax.set_title("Predicted etch rate (nm/min) at the day 3 settings")
+ax.legend(loc="lower left", fontsize=8)
 fig.tight_layout()
 
 # %% [markdown]
-# Look at what the surface says. One eigenvalue is almost zero, so the surface is a **rising
-# ridge** rather than a hill: the stationary point (power and pressure several coded units
-# away) lies far outside the tested region and must not be trusted, and the best setting
-# inside the region (low pressure, moderate power) sits on the edge of the dashed square.
-# The optimum is **not yet bracketed**. The next stage is to move the design in that
-# direction (see `doe.steepest_path`) rather than to trust an extrapolation. Each stage
-# used the last one's information, and none of the runs was wasted.
+# The largest prediction, about 453 nm/min, is at the edge of the grid.
+# The corner with high power and low pressure occurred in the screening stages,
+# but the other factors varied there. We have yet to measure it at their midpoints.
+# Run independent confirmation wafers at that combination alongside a reference
+# setting on the same day. This also helps distinguish curvature from tool drift.
 #
 # ## Pitfalls to avoid
 #
-# - **Stopping after an ambiguous screen.** The temperature "effect" would have sent
-#   engineers to control a variable that does nothing.
-# - **Forgetting the day effect in a fold-over.** Runs done at different times may differ
-#   by drift, which is why `day` is in the model.
-# - **Trusting a stationary point far outside the region.** Extrapolation is not
-#   experimentation.
-# - **Letting AIC/BIC choose among many terms with few runs.** They over-fit in small
-#   designs; prefer partial F tests or a pre-specified model.
-# - **Restarting from scratch at each stage.** Augment instead.
+# - Attributing a screening signal to one setting before checking aliases.
+# - Regenerating measurements or losing their links to the original settings.
+# - Comparing prediction variance on different grids or with different budgets.
+# - Treating an exploratory search as confirmation of an optimum.
 #
 # ## Answer
 #
-# - Seven factors were screened in 8 runs; an apparent temperature effect turned out to be
-#   the power × pressure interaction (fold-over, 8 more runs).
-# - Power, pressure and their interaction drive the etch rate; gas flow is minor; bias,
-#   spacing, time and temperature are negligible.
-# - A response surface from the four corner runs plus 7 new ones shows a rising ridge: the
-#   best point inside the tested region is at low pressure and moderate power, on the
-#   edge. The next experiment should extend the region in that direction.
-# - In total: 8 + 8 + 7 = 23 runs, against 128 for a single full factorial.
+# - The first eight runs confounded temperature with power × pressure.
+#   Eight mirror runs separated those signals.
+# - Power, pressure and their interaction merit investigation. The search also
+#   retained gas flow and time, so we account for their variation in the fit.
+# - We retained all 16 responses and added seven wafers, for 23 runs in total.
+#   Confirm high power (+1) and low pressure (−1) before changing production.
 #
 # ## What to do next
 #
 # 1. Replace `criterion="pvalue"` by `"bic"` in `select_model` and count the terms chosen.
-# 2. Make temperature a real factor (add `+ 20 * t` to the rate) and see how the stage 1
+# 2. Make temperature a real factor (add `+ 20 * coded["temp"]` to the rate) and see how the stage 1
 #    and stage 2 comparison changes.
 # 3. Use `doe.steepest_path(fit_first_order, steps=5)` on a first-order fit to propose the
 #    next experimental region.

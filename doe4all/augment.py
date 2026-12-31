@@ -7,7 +7,7 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
-from doe4all._validate import check_dataframe, check_int
+from doe4all._validate import check_dataframe, check_int, check_positive
 from doe4all.optimal import _check_criterion, _design_matrices, _exchange, _objective
 
 
@@ -74,9 +74,7 @@ def add_axial_points(
     elif alpha == "rotatable":
         a = float(len(design) ** 0.25)
     else:
-        a = float(alpha)
-        if a <= 0:
-            raise ValueError("alpha must be positive")
+        a = check_positive("alpha", alpha)
     axial = np.zeros((2 * k, k))
     for i in range(k):
         axial[2 * i, i], axial[2 * i + 1, i] = -a, a

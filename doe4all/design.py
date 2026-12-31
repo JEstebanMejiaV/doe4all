@@ -13,7 +13,7 @@ import pandas as pd
 
 from doe4all import _tables
 from doe4all._formula import build_model_matrix
-from doe4all._validate import check_dataframe, check_int
+from doe4all._validate import check_dataframe, check_int, check_positive
 
 _DEFAULT_METADATA_COLUMNS = {
     "run",
@@ -390,8 +390,7 @@ def central_composite(
     k: int, alpha: float | str = "rotatable", center: int = 1, face: bool = False
 ) -> pd.DataFrame:
     """Central composite design in coded units for ``k`` factors."""
-    if k < 2:
-        raise ValueError("k must be >= 2")
+    check_int("k", k, 2)
     check_int("center", center, 0)
     cube = np.array(list(itertools.product([-1.0, 1.0], repeat=k)))
     if face:
@@ -399,7 +398,7 @@ def central_composite(
     elif alpha == "rotatable":
         a = float(len(cube) ** 0.25)
     else:
-        a = float(alpha)
+        a = check_positive("alpha", alpha)
     axial = np.zeros((2 * k, k))
     for i in range(k):
         axial[2 * i, i] = -a
@@ -410,8 +409,7 @@ def central_composite(
 
 def box_behnken(k: int, center: int = 3) -> pd.DataFrame:
     """Box-Behnken design in coded units (k >= 3)."""
-    if k < 3:
-        raise ValueError("k must be >= 3")
+    check_int("k", k, 3)
     check_int("center", center, 0)
     rows = []
     for i, j in itertools.combinations(range(k), 2):
