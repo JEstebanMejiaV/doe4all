@@ -22,6 +22,8 @@ minor releases may include API changes before `1.0.0`.
   example, output interpretation and common data mistakes.
 - Improved the README with the advanced-analysis quickstart, input requirements, dynamic
   badges, current release status, execution outputs and clearer limitations.
+- Changed the analysis-report example to print its result tables instead of showing only
+  non-executed expressions.
 - Simplified README availability wording now that the documented APIs are part of the release.
 
 ## [0.4.0] - 2026-12-31
