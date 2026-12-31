@@ -39,6 +39,7 @@ nav:
       - Designing experiments: design.md
       - Analyzing experiments: analysis.md
       - Power and sample size: power.md
+      - Budget optimization: budget.md
       - Observational studies: observational.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md

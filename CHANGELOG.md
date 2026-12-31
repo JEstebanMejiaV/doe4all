@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.1]
+
+### Added
+
+- Budget optimization with `BudgetOptimization`, `minimum_detectable_effect`, `optimize_budget`.
+
 ## [0.7.0]
 
 ### Added

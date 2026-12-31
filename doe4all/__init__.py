@@ -49,6 +49,11 @@ from doe4all.augment import (
     augment_d_optimal,
     foldover,
 )
+from doe4all.budget import (
+    BudgetOptimization,
+    minimum_detectable_effect,
+    optimize_budget,
+)
 from doe4all.cases import (
     CaseStudy,
     case_dictionary,
@@ -196,9 +201,12 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 
 __all__ = [
+    "BudgetOptimization",
+    "minimum_detectable_effect",
+    "optimize_budget",
     "__version__",
     "DOptimalResult",
     "DesignReport",
