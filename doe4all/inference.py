@@ -128,12 +128,9 @@ def contrast_table(
         unknown = set(weights) - set(levels)
         if unknown:
             raise KeyError(sorted(unknown, key=str)[0])
-        vector = sum(
-            (
-                float(weight) * X[levels.index(level)]
-                for level, weight in weights.items()
-            )
-        )
+        vector = np.zeros(X.shape[1], dtype=float)
+        for level, weight in weights.items():
+            vector += float(weight) * X[levels.index(level)]
         estimate = float(vector @ coef)
         se = float(np.sqrt(max(vector @ covariance @ vector, 0.0)))
         statistic = (
