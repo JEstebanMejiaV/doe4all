@@ -97,6 +97,7 @@ from doe4all.design import (
     supersaturated_design,
     taguchi,
 )
+from doe4all.design_power import anova_power, design_power
 from doe4all.economics import (
     PlanComparison,
     PlanCosts,
@@ -202,7 +203,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.7.2"
+__version__ = "0.7.3"
 
 __all__ = [
     "BudgetOptimization",
@@ -210,6 +211,8 @@ __all__ = [
     "optimize_budget",
     "power_sensitivity",
     "sensitivity_drivers",
+    "design_power",
+    "anova_power",
     "__version__",
     "DOptimalResult",
     "DesignReport",
