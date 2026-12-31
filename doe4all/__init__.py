@@ -61,6 +61,7 @@ from doe4all.design import (
     taguchi,
 )
 from doe4all.glm import GLMResult, compare_glm, glm, glm_residuals, predict_glm
+from doe4all.inference import AnalysisResult, analyze_experiment, simple_effects
 from doe4all.mixed import MixedResult, mixed_model
 from doe4all.mixture import (
     MixtureFit,
@@ -178,6 +179,9 @@ __all__ = [
     "Target",
     "anova",
     "anova_oneway",
+    "AnalysisResult",
+    "analyze_experiment",
+    "simple_effects",
     "check_assumptions",
     "curvature_test",
     "desirability",

@@ -10,6 +10,7 @@ explained in the [Everyday experiments guide](../personal.md).
 | [Planning](planning.md) | `doe4all.planning` |
 | [Optimal designs and augmentation](optimal.md) | `doe4all.optimal`, `doe4all.augment` |
 | [Analysis](analysis.md) | `doe4all.analysis` |
+| [Advanced inference](inference.md) | `doe4all.inference` |
 | [Models and tests](models.md) | `doe4all.glm`, `doe4all.ancova`, `doe4all.mixed`, `doe4all.selection`, `doe4all.posthoc`, `doe4all.nonparametric`, `doe4all.transform` |
 | [Power](power.md) | `doe4all.power`, `doe4all.simulation` |
 | [Observational](observational.md) | `doe4all.observational` |

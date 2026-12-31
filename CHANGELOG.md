@@ -5,6 +5,32 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.4.0] - Unreleased
+
+### Added
+
+- Added `analyze_experiment` for imported experiment tables with ANOVA, effect sizes,
+  practical-difference thresholds, randomization-unit checks and model-based comparisons.
+- Added `simple_effects` with simultaneous confidence intervals and adjusted p-values for
+  factor comparisons within observed levels of other factors.
+- Added missing-cell, disconnected-factor and non-estimable-term diagnostics, including
+  residual degrees of freedom and warnings when an interaction cannot be separated.
+- Added planned contrasts with labels, preplanned-versus-exploratory status and global
+  comparison families.
+- Added categorical and continuous factor declarations, linear trend summaries and
+  natural-unit comparisons.
+- Added covariate-adjusted comparisons and adjusted means.
+- Added residual diagnostics, Shapiro-Wilk and Levene checks, lack-of-fit summaries,
+  leverage, Cook's distance and pure-error reporting.
+- Added practical-effect classifications: clear practical effect, statistically clear
+  but small, practically large but inconclusive, and no clear effect.
+- Added repeated-observation checks for declared randomization units and error-unit
+  aggregation for block and split-plot comparisons.
+
+### Documentation
+
+- Added the advanced inference API reference and analysis guide examples.
+
 ## [0.3.1] - Unreleased
 
 ### Fixed
@@ -65,6 +91,7 @@ minor releases may include API changes before `1.0.0`.
 - Expanded the technical design, analysis and model APIs.
 
 [Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.3.1...HEAD
+[0.4.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.0
 [0.3.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.3.1
 [0.3.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.3.0
 [0.2.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.2.1
