@@ -67,6 +67,14 @@ that crosses zero remains inconclusive.
 A warning means the data structure may not support the claimed independence or error
 term. The report does not silently turn repeated measurements into independent runs.
 
+`report.estimability` lists observed and missing cells, disconnected factor pairs,
+model rank and non-estimable columns. The report also exposes residual diagnostics,
+assumption tests, lack-of-fit when repeated model rows provide pure error, linear trend
+tests for factors declared as `continuous`, and adjusted means when covariates are
+supplied. Use `factor_types` to distinguish ordered numeric factors from categorical
+factors, and use `planned_contrasts` plus `family="all_planned_comparisons"` to keep
+confirmatory comparisons separate from exploratory ones.
+
 
 If both mean squares are zero, the F ratio is undefined. ANOVA, the curvature
 test and the lack-of-fit test warn about the absence of variation and return

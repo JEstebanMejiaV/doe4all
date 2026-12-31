@@ -35,6 +35,10 @@ def test_analyze_experiment_reports_interaction_simple_effects_and_units():
     assert temperature["upper"].tolist() == pytest.approx([-5.7534, 10.2466], abs=1e-4)
     assert temperature["practically_relevant"].all()
     assert result.randomization["constant_within_unit"].all()
+    assert not result.assumptions.empty
+    assert not result.diagnostics.empty
+    assert result.lack_of_fit is not None
+    assert result.estimability["missing_cells"] == []
     assert result.warnings == ()
     assert "Comparisons" in result.summary()
 
@@ -66,7 +70,10 @@ def test_analysis_reports_factor_varying_inside_randomization_unit():
 
     assert result.randomization.loc[0, "units_with_multiple_levels"] == 3
     assert not result.randomization.loc[0, "constant_within_unit"]
-    assert "varies within declared randomization unit" in result.warnings[0]
+    assert any(
+        "varies within declared randomization unit" in warning
+        for warning in result.warnings
+    )
 
 
 def test_inference_validates_plans_and_units():
@@ -86,3 +93,61 @@ def test_inference_validates_plans_and_units():
             ["temperature"],
             practical_difference={"pressure": 1},
         )
+
+
+def test_planned_contrasts_use_one_global_family_and_classify_effects():
+    result = doe.analyze_experiment(
+        _strength_data(),
+        "strength",
+        ["temperature", "pressure"],
+        randomized_by={"temperature": "part", "pressure": "part"},
+        practical_difference=5,
+        planned_contrasts=[
+            {
+                "factor": "temperature",
+                "level1": 150,
+                "level2": 180,
+                "by": {"pressure": 10},
+            },
+            {
+                "factor": "pressure",
+                "level1": 10,
+                "level2": 20,
+                "by": {"temperature": 150},
+            },
+        ],
+        family="all_planned_comparisons",
+        adjustment="holm",
+    )
+
+    assert len(result.comparisons) == 2
+    assert result.comparisons["planned"].all()
+    assert result.comparisons["contrast_label"].notna().all()
+    assert set(result.comparisons["interpretation"]) == {"clear_practical_effect"}
+
+
+def test_factor_types_and_covariates_are_used_in_comparisons():
+    data = _strength_data().assign(initial=lambda x: x["strength"] - 2)
+    result = doe.analyze_experiment(
+        data,
+        "strength",
+        ["temperature", "pressure"],
+        factor_types={"temperature": "continuous", "pressure": "continuous"},
+        covariates=["initial"],
+        randomized_by={"temperature": "part", "pressure": "part"},
+    )
+
+    assert "initial" in result.anova.index
+    assert result.comparisons["estimate"].notna().all()
+    assert not result.trends.empty
+    assert not result.adjusted_means.empty
+
+
+def test_missing_cells_are_reported_without_hiding_the_design_problem():
+    data = _strength_data()
+    data = data[~((data["temperature"] == 180) & (data["pressure"] == 20))]
+    result = doe.analyze_experiment(data, "strength", ["temperature", "pressure"])
+
+    assert (180, 20) in result.estimability["missing_cells"]
+    assert any("missing cells" in warning for warning in result.warnings)
+    assert any("comparisons unavailable" in warning for warning in result.warnings)
