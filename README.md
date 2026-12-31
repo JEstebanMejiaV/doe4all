@@ -217,13 +217,23 @@ warnings: ()
 
 The main result is organized as:
 
-```python
-report.anova          # model terms and tests
-report.effects        # effect sizes and practical thresholds
-report.comparisons    # differences and simultaneous intervals
-report.estimability   # missing cells and rank checks
-report.diagnostics    # residuals, leverage and Cook's distance
+print(report.anova.loc[["temperature", "pressure", "temperature:pressure"], ["F", "p_value"]].round(3))
+print(report.effects[["eta_sq", "practical_difference"]])
+print(report.comparisons[["factor", "estimate", "lower", "upper"]])
+print(report.estimability["missing_cells"])
+print(report.diagnostics.head())
 ```
+
+```text
+                          F  p_value
+temperature             0.000   1.000
+temperature:pressure  192.000   0.000
+pressure               48.000   0.000
+[]
+```
+
+The diagnostics table contains one row per observation; its columns include fitted
+values, residuals, leverage and Cook's distance.
 
 The input table should include the measured response, every factor that changed, and the
 identifier for each independent experimental unit. Add covariates, block identifiers or
