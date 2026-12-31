@@ -16,6 +16,17 @@ minor releases may include API changes before `1.0.0`.
 - Added supersaturated screening designs.
 - Added unit-hypercube sample scaling to natural factor bounds.
 
+### Documentation
+
+- Expanded the personal experiments guide with a function chooser, workflow, lower-is-better
+  example, output interpretation and common data mistakes.
+- Improved the README with the advanced-analysis quickstart, input requirements, dynamic
+  badges, current release status, execution outputs and clearer limitations.
+- Changed the analysis-report example to print its result tables instead of showing only
+  non-executed expressions.
+- Removed the separate version-verification command from the README.
+- Simplified README availability wording now that the documented APIs are part of the release.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added
@@ -41,6 +52,8 @@ minor releases may include API changes before `1.0.0`.
 ### Documentation
 
 - Added the advanced inference API reference and analysis guide examples.
+- Updated the README, API index and roadmap for the restricted-design extensions.
+- CI now requires a `CHANGELOG.md` entry for user-facing source or documentation changes.
 
 ## [0.3.1] - 2026-12-31
 
