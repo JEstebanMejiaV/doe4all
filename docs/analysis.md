@@ -75,6 +75,29 @@ supplied. Use `factor_types` to distinguish ordered numeric factors from categor
 factors, and use `planned_contrasts` plus `family="all_planned_comparisons"` to keep
 confirmatory comparisons separate from exploratory ones.
 
+## Model validation and custom contrasts
+
+`press` measures leave-one-out residuals for a fitted model. Use
+`cross_validate_by_unit` when several rows belong to the same independent unit, so a
+unit never appears in both the training and validation data. `contrast_table` accepts
+custom linear contrasts whose weights sum to zero.
+
+```python
+fit = doe.fit(data, "yield_", "temp + catalyst")
+print(doe.press(fit).head(3))
+print(doe.cross_validate_by_unit(data, "yield_", "temp + catalyst", "unit").head(3))
+print(doe.contrast_table(
+    data,
+    "yield_",
+    "catalyst",
+    {"c versus a": {"a": -1, "c": 1}},
+))
+```
+
+Use `random_effects=["batch"]` with `analyze_experiment` when the report should also
+include mixed-model variance components. A mixed model does not repair a flawed
+randomization plan; check the unit and error term first.
+
 
 If both mean squares are zero, the F ratio is undefined. ANOVA, the curvature
 test and the lack-of-fit test warn about the absence of variation and return

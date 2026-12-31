@@ -5,6 +5,15 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.4.2] - Unreleased
+
+### Added
+
+- Added PRESS residuals and leave-one-independent-unit-out cross-validation.
+- Added arbitrary linear contrast tables with adjusted p-values and confidence intervals.
+- Added optional mixed-model results and variance components to `AnalysisResult`.
+- Added model-validation examples and tests for the advanced analysis APIs.
+
 ## [0.4.1] - 2026-12-31
 
 ### Added
@@ -115,6 +124,7 @@ minor releases may include API changes before `1.0.0`.
 - Expanded the technical design, analysis and model APIs.
 
 [Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.4.1...HEAD
+[0.4.2]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.2
 [0.4.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.1
 [0.4.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.0
 [0.3.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.3.1

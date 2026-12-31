@@ -13,8 +13,15 @@ from scipy import stats
 from doe4all import _linmodel
 from doe4all._formula import ModelSpec
 from doe4all._validate import check_dataframe, check_open_unit, require_columns
-from doe4all.analysis import anova, effect_sizes
+from doe4all.analysis import (
+    FitResult,
+    anova,
+    effect_sizes,
+)
+from doe4all.analysis import fit as _fit
+from doe4all.analysis import predict as _predict
 from doe4all.ancova import adjusted_means, ancova
+from doe4all.mixed import MixedResult, mixed_model
 from doe4all.posthoc import adjust_pvalues
 
 _EMPTY_RANDOMIZATION = [
@@ -25,6 +32,139 @@ _EMPTY_RANDOMIZATION = [
     "max_observations_per_unit",
     "constant_within_unit",
 ]
+
+
+def press(fit_result: FitResult) -> pd.DataFrame:
+    """Return PRESS residuals and influence diagnostics for a fitted model."""
+    if not isinstance(fit_result, FitResult):
+        raise TypeError("fit_result must be a FitResult")
+    residual = np.asarray(fit_result.residuals, dtype=float)
+    leverage = np.asarray(fit_result.leverage, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        press_residual = residual / (1.0 - leverage)
+    response = fit_result.data[fit_result.response].to_numpy(float)
+    return pd.DataFrame(
+        {
+            "observed": response,
+            "fitted": fit_result.fitted,
+            "residual": residual,
+            "leverage": leverage,
+            "press_residual": press_residual,
+            "squared_press_residual": press_residual**2,
+        },
+        index=fit_result.data.index,
+    )
+
+
+def cross_validate_by_unit(
+    data: pd.DataFrame, response: str, formula: str, unit: str
+) -> pd.DataFrame:
+    """Leave one independent unit out at a time and score its predictions."""
+    check_dataframe("data", data)
+    require_columns(data, [response, unit])
+    df = data.dropna(subset=[response, unit]).reset_index(drop=False)
+    units = list(df[unit].drop_duplicates())
+    if len(units) < 2:
+        raise ValueError("cross-validation needs at least two independent units")
+    rows = []
+    for value in units:
+        test = df[df[unit] == value]
+        train = df[df[unit] != value]
+        try:
+            fitted = _fit(train, response, formula)
+            predicted = _predict(fitted, test)
+        except (KeyError, ValueError, np.linalg.LinAlgError) as exc:
+            raise ValueError(f"could not validate unit {value!r}: {exc}") from exc
+        for original, observed, estimate in zip(
+            test["index"], test[response], predicted
+        ):
+            error = float(observed - estimate)
+            rows.append(
+                {
+                    "unit": value,
+                    "row": int(original),
+                    "observed": float(observed),
+                    "predicted": float(estimate),
+                    "error": error,
+                    "squared_error": error**2,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def contrast_table(
+    data: pd.DataFrame,
+    response: str,
+    factor: str,
+    contrasts: Mapping[str, Mapping[Any, float]],
+    covariates: Sequence[str] = (),
+    alpha: float = 0.05,
+    adjustment: str = "bonferroni",
+) -> pd.DataFrame:
+    """Estimate user-supplied linear contrasts between factor levels."""
+    check_dataframe("data", data)
+    check_open_unit("alpha", alpha)
+    if adjustment not in {"none", "bonferroni", "holm"}:
+        raise ValueError("adjustment must be none, bonferroni or holm")
+    covariates = list(covariates)
+    require_columns(data, [response, factor, *covariates])
+    df = data[[response, factor, *covariates]].dropna().reset_index(drop=True)
+    for name in covariates:
+        if not pd.api.types.is_numeric_dtype(df[name]):
+            raise ValueError(f"covariate {name!r} must be numeric")
+    formula = " + ".join([factor, *covariates])
+    spec, coef, covariance, df_resid, _ = _fit_comparison_model(
+        df, response, formula, categorical={factor}
+    )
+    levels = list(df[factor].drop_duplicates())
+    grid = pd.DataFrame({factor: levels})
+    for name in covariates:
+        grid[name] = float(df[name].mean())
+    X = spec.matrix(grid)[0].to_numpy(float)
+    rows = []
+    for label, weights in contrasts.items():
+        if not weights or abs(sum(weights.values())) > 1e-10:
+            raise ValueError(f"contrast {label!r} weights must sum to zero")
+        unknown = set(weights) - set(levels)
+        if unknown:
+            raise KeyError(sorted(unknown, key=str)[0])
+        vector = np.zeros(X.shape[1], dtype=float)
+        for level, weight in weights.items():
+            vector += float(weight) * X[levels.index(level)]
+        estimate = float(vector @ coef)
+        se = float(np.sqrt(max(vector @ covariance @ vector, 0.0)))
+        statistic = (
+            estimate / se
+            if se
+            else (0.0 if estimate == 0 else np.sign(estimate) * np.inf)
+        )
+        p_value = (
+            float(2 * stats.t.sf(abs(statistic), df_resid))
+            if se
+            else (1.0 if estimate == 0 else 0.0)
+        )
+        rows.append(
+            {
+                "contrast": label,
+                "estimate": estimate,
+                "std_error": se,
+                "df": df_resid,
+                "t": statistic,
+                "p_value": p_value,
+            }
+        )
+    out = pd.DataFrame(rows)
+    p = out["p_value"].to_numpy(float)
+    out["p_adjusted"] = p if adjustment == "none" else adjust_pvalues(p, adjustment)
+    critical = float(
+        stats.t.ppf(
+            1 - (alpha if adjustment == "none" else alpha / len(out)) / 2, df_resid
+        )
+    )
+    half = critical * out["std_error"]
+    out["lower"], out["upper"] = out["estimate"] - half, out["estimate"] + half
+    out["interval_method"] = "none" if adjustment == "none" else "bonferroni"
+    return out
 
 
 @dataclass(frozen=True, eq=False)
@@ -49,6 +189,7 @@ class AnalysisResult:
     lack_of_fit: pd.DataFrame | None = None
     trends: pd.DataFrame = field(default_factory=pd.DataFrame)
     adjusted_means: pd.DataFrame = field(default_factory=pd.DataFrame)
+    mixed: MixedResult | None = None
 
     def summary(self) -> str:
         """Return a compact report with the main analysis tables."""
@@ -693,6 +834,7 @@ def analyze_experiment(
     planned_contrasts: Sequence[Mapping[str, Any]] | None = None,
     family: str = "per_factor",
     covariates: Sequence[str] = (),
+    random_effects: Sequence[str] | str | None = None,
 ) -> AnalysisResult:
     """Analyze an imported experiment and return effects plus comparisons.
 
@@ -814,6 +956,18 @@ def analyze_experiment(
         if adjusted_tables
         else pd.DataFrame()
     )
+    mixed = None
+    if random_effects is not None:
+        random_names = (
+            [random_effects]
+            if isinstance(random_effects, str)
+            else list(random_effects)
+        )
+        try:
+            fixed_formula = " * ".join(factors)
+            mixed = mixed_model(data, response, fixed_formula, random_names)
+        except (KeyError, ValueError, np.linalg.LinAlgError) as exc:
+            warnings.append(f"mixed-model analysis unavailable: {exc}")
     return AnalysisResult(
         anova=anova_table,
         effects=effects,
@@ -826,4 +980,5 @@ def analyze_experiment(
         lack_of_fit=lack_of_fit,
         trends=trends,
         adjusted_means=adjusted_table,
+        mixed=mixed,
     )
