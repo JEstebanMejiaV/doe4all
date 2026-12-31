@@ -179,6 +179,11 @@ from doe4all.planning import (
     propose_designs,
     save_design_csv,
 )
+from doe4all.planning_report import (
+    PlanningReport,
+    create_planning_report,
+    interpret_planning,
+)
 from doe4all.posthoc import adjust_pvalues, games_howell, pairwise_tests, scheffe
 from doe4all.power import (
     power_anova,
@@ -212,7 +217,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.7.7"
+__version__ = "0.7.8"
 
 __all__ = [
     "BudgetOptimization",
@@ -230,6 +235,9 @@ __all__ = [
     "investment_analysis",
     "AssuranceResult",
     "assurance",
+    "PlanningReport",
+    "create_planning_report",
+    "interpret_planning",
     "__version__",
     "DOptimalResult",
     "DesignReport",

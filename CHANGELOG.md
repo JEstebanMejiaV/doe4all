@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.8]
+
+### Added
+
+- Planning reports and decisions with `PlanningReport`, `create_planning_report`, `interpret_planning`.
+
 ## [0.7.7]
 
 ### Added
