@@ -33,6 +33,68 @@ def _product(indices: tuple[int, ...]) -> Callable[[np.ndarray], np.ndarray]:
     return f
 
 
+def extreme_vertices(
+    bounds: Mapping[str, tuple[float, float]],
+    constraints: Sequence[tuple[Mapping[str, float], str, float]] = (),
+) -> pd.DataFrame:
+    """Enumerate vertices of a constrained mixture polytope.
+
+    ``bounds`` gives lower and upper component proportions. Additional
+    constraints are ``(coefficients, sense, rhs)`` with sense ``"<="``,
+    ``">="`` or ``"="``. Every returned row sums to one.
+    """
+    names = list(bounds)
+    if len(names) < 2:
+        raise ValueError("at least two mixture components are required")
+    lower, upper = [], []
+    for name in names:
+        lo, hi = bounds[name]
+        if not np.isfinite(lo) or not np.isfinite(hi) or lo > hi:
+            raise ValueError(f"invalid bounds for {name!r}")
+        lower.append(float(lo))
+        upper.append(float(hi))
+    q = len(names)
+    active: list[tuple[np.ndarray, float, str]] = []
+    for i, name in enumerate(names):
+        row = np.zeros(q)
+        row[i] = 1
+        active.extend(
+            [(row, lower[i], f"{name}=lower"), (row, upper[i], f"{name}=upper")]
+        )
+    inequalities = []
+    for coeffs, sense, rhs in constraints:
+        if sense not in {"<=", ">=", "="}:
+            raise ValueError("constraint sense must be <=, >= or =")
+        row = np.array([float(coeffs.get(name, 0.0)) for name in names])
+        if not np.isfinite(row).all() or not np.isfinite(rhs):
+            raise ValueError("mixture constraints must be finite")
+        inequalities.append((row, sense, float(rhs)))
+        active.append((row, float(rhs), "constraint"))
+    vertices = []
+    for selected in itertools.combinations(active, q - 1):
+        matrix = np.vstack([np.ones(q), *[row for row, _, _ in selected]])
+        rhs_vector = np.array([1.0, *[value for _, value, _ in selected]])
+        if np.linalg.matrix_rank(matrix) < q:
+            continue
+        point = np.linalg.solve(matrix, rhs_vector)
+        if (point < np.asarray(lower) - _TOL).any() or (
+            point > np.asarray(upper) + _TOL
+        ).any():
+            continue
+        if any(
+            (sense == "<=" and row @ point > value + _TOL)
+            or (sense == ">=" and row @ point < value - _TOL)
+            or (sense == "=" and abs(row @ point - value) > _TOL)
+            for row, sense, value in inequalities
+        ):
+            continue
+        vertices.append(point)
+    if not vertices:
+        raise ValueError("constraints define an empty or non-vertex mixture region")
+    out = pd.DataFrame(np.unique(np.round(vertices, 12), axis=0), columns=names)
+    return out.reset_index(drop=True)
+
+
 def _gamma(i: int, j: int) -> Callable[[np.ndarray], np.ndarray]:
     def f(x: np.ndarray) -> np.ndarray:
         return x[:, i] * x[:, j] * (x[:, i] - x[:, j])

@@ -78,8 +78,98 @@ def randomized_factorial(
     return out
 
 
+def generalized_subset(
+    levels: Mapping[str, Sequence], n_runs: int, seed: int | None = None
+) -> pd.DataFrame:
+    """Select a balanced subset from a mixed-level factorial grid.
+
+    The selector minimizes level-count imbalance greedily. It is useful when a
+    full mixed-level factorial does not fit the run budget; it is not a
+    substitute for a model-specific optimal design.
+    """
+    if not levels:
+        raise ValueError("levels must contain at least one factor")
+    check_int("n_runs", n_runs, 1)
+    base = full_factorial(levels)
+    if n_runs >= len(base):
+        return base.reset_index(drop=True)
+    rng = _rng(seed)
+    names = list(levels)
+    targets = {name: n_runs / len(levels[name]) for name in names}
+    remaining = np.arange(len(base))
+    counts = {name: {value: 0 for value in levels[name]} for name in names}
+    chosen: list[int] = []
+    for _ in range(n_runs):
+        scores = []
+        for candidate in remaining:
+            row = base.iloc[int(candidate)]
+            score = 0.0
+            for name in names:
+                next_count = counts[name][row[name]] + 1
+                score += (next_count - targets[name]) ** 2
+                score += sum(
+                    (count - targets[name]) ** 2
+                    for value, count in counts[name].items()
+                    if value != row[name]
+                )
+            scores.append(score)
+        best = np.flatnonzero(np.isclose(scores, np.min(scores)))
+        pick = int(best[rng.integers(len(best))])
+        index = int(remaining[pick])
+        row = base.iloc[index]
+        chosen.append(index)
+        for name in names:
+            counts[name][row[name]] += 1
+        remaining = np.delete(remaining, pick)
+    return base.iloc[chosen].reset_index(drop=True)
+
+
+def block_full_factorial(
+    levels: Mapping[str, Sequence], n_blocks: int, seed: int | None = None
+) -> pd.DataFrame:
+    """Repeat a full factorial once per randomized complete block."""
+    check_int("n_blocks", n_blocks, 1)
+    base = full_factorial(levels)
+    rng = _rng(seed)
+    parts = []
+    for block in rng.permutation(n_blocks) + 1:
+        part = base.iloc[rng.permutation(len(base))].reset_index(drop=True).copy()
+        part.insert(0, "block", int(block))
+        parts.append(part)
+    out = pd.concat(parts, ignore_index=True)
+    out.insert(0, "run", np.arange(1, len(out) + 1))
+    return out
+
+
 def _parse_generators(generators: str):
     """Return (base letters, {generated letter: word}, legacy words)."""
+    if not isinstance(generators, str):
+        raise TypeError("generators must be a string")
+    tokens = generators.split()
+    if not tokens:
+        raise ValueError("generators must not be empty")
+    base, gen, legacy = [], {}, []
+    for tok in tokens:
+        if re.fullmatch(r"[a-z]", tok):
+            base.append(tok)
+        elif re.fullmatch(r"[a-z]=[a-z]+", tok):
+            g, w = tok.split("=")
+            gen[g] = w
+        elif re.fullmatch(r"[a-z]{2,}", tok):
+            legacy.append(tok)
+        else:
+            raise ValueError(f"invalid generator word {tok!r}")
+    if not base:
+        raise ValueError("at least one single-letter base factor is required")
+    base = sorted(set(base))
+    for w in legacy + list(gen.values()):
+        if not set(w) <= set(base):
+            raise ValueError(f"word {w!r} uses letters that are not base factors")
+    for g in gen:
+        if g in base or any(g in w for w in gen.values()):
+            raise ValueError(f"generated factor {g!r} must be a new letter")
+    return base, gen, legacy
+
     if not isinstance(generators, str):
         raise TypeError("generators must be a string")
     tokens = generators.split()
@@ -407,6 +497,29 @@ def central_composite(
     return pd.DataFrame(pts, columns=_factor_names(k))
 
 
+def repeat_center(design: pd.DataFrame, n: int = 1) -> pd.DataFrame:
+    """Append repeated center points to a numeric coded design."""
+    check_dataframe("design", design)
+    check_int("n", n, 1)
+    if not all(pd.api.types.is_numeric_dtype(t) for t in design.dtypes):
+        raise ValueError("all design columns must be numeric")
+    centers = pd.DataFrame(np.zeros((n, design.shape[1])), columns=design.columns)
+    return pd.concat([design.astype(float), centers], ignore_index=True)
+
+
+def blocked_central_composite(
+    k: int, n_blocks: int = 2, center: int = 3, seed: int | None = None
+) -> pd.DataFrame:
+    """Create a central composite design with randomized block labels."""
+    check_int("n_blocks", n_blocks, 1)
+    design = central_composite(k, center=center)
+    rng = _rng(seed)
+    out = design.iloc[rng.permutation(len(design))].reset_index(drop=True)
+    out.insert(0, "block", (np.arange(len(out)) % n_blocks) + 1)
+    out.insert(0, "run", np.arange(1, len(out) + 1))
+    return out
+
+
 def box_behnken(k: int, center: int = 3) -> pd.DataFrame:
     """Box-Behnken design in coded units (k >= 3)."""
     check_int("k", k, 3)
@@ -454,9 +567,37 @@ def latin_hypercube(n: int, k: int, seed: int | None = None) -> pd.DataFrame:
     return pd.DataFrame(np.column_stack(cols), columns=_factor_names(k))
 
 
-# --------------------------------------------------------------------------
-# Optimal designs
-# --------------------------------------------------------------------------
+def supersaturated_design(
+    k: int, n_runs: int, seed: int | None = None, n_candidates: int = 2000
+) -> pd.DataFrame:
+    """Generate a two-level screening design with fewer runs than parameters.
+
+    Supersaturated designs cannot estimate all main effects. The generator
+    searches random coded matrices for balanced columns with small pairwise
+    correlations and returns the best matrix found.
+    """
+    check_int("k", k, 2)
+    check_int("n_runs", n_runs, 2)
+    check_int("n_candidates", n_candidates, 1)
+    if k < n_runs:
+        raise ValueError("k must be >= n_runs for a supersaturated design")
+    rng = _rng(seed)
+    best = None
+    best_score = np.inf
+    for _ in range(n_candidates):
+        matrix = rng.choice([-1, 1], size=(n_runs, k))
+        if n_runs > 2 and np.any(np.abs(matrix.sum(axis=0)) == n_runs):
+            continue
+        corr = matrix.T @ matrix
+        np.fill_diagonal(corr, 0)
+        score = float(np.abs(corr).sum() + np.abs(matrix.sum(axis=0)).sum())
+        if score < best_score:
+            best_score, best = score, matrix.copy()
+            if score == 0:
+                break
+    if best is None:
+        raise ValueError("could not construct a balanced supersaturated design")
+    return pd.DataFrame(best, columns=_factor_names(k))
 
 
 @dataclass(frozen=True, eq=False)
@@ -585,6 +726,22 @@ def decode(
     out = design.copy()
     for name, (lo, hi) in ranges.items():
         out[name] = lo + (design[name].astype(float) + 1.0) / 2.0 * (hi - lo)
+    return out
+
+
+def scale_samples(
+    samples: pd.DataFrame, bounds: Mapping[str, tuple[float, float]]
+) -> pd.DataFrame:
+    """Scale unit-hypercube columns to natural factor bounds."""
+    check_dataframe("samples", samples)
+    _check_ranges(samples, bounds)
+    out = samples.copy()
+    for name, (lo, hi) in bounds.items():
+        if not pd.api.types.is_numeric_dtype(out[name]):
+            raise ValueError(f"sample column {name!r} must be numeric")
+        if ((out[name] < 0) | (out[name] > 1)).any():
+            raise ValueError("samples must be inside the unit hypercube [0, 1]")
+        out[name] = lo + out[name].astype(float) * (hi - lo)
     return out
 
 
