@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.5]
+
+### Added
+
+- Measurement system optimization with `optimize_measurement`.
+
 ## [0.7.4]
 
 ### Added

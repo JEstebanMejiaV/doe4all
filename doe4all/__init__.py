@@ -132,6 +132,7 @@ from doe4all.interpretation import (
     interpret_analysis,
     interpret_model,
 )
+from doe4all.measurement import optimize_measurement
 from doe4all.mixed import MixedResult, mixed_model
 from doe4all.mixture import (
     MixtureFit,
@@ -209,7 +210,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.7.4"
+__version__ = "0.7.5"
 
 __all__ = [
     "BudgetOptimization",
@@ -223,6 +224,7 @@ __all__ = [
     "StudyOutcome",
     "simulate_studies",
     "simulate_trial",
+    "optimize_measurement",
     "__version__",
     "DOptimalResult",
     "DesignReport",
