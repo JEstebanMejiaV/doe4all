@@ -1,9 +1,9 @@
 # doe4all
 
-[![Version](https://img.shields.io/pypi/v/doe4all?label=version)](https://pypi.org/project/doe4all/)
-[![GitHub Release](https://img.shields.io/github/v/release/JEstebanMejiaV/doe4all)](https://github.com/JEstebanMejiaV/doe4all/releases)
+[![PyPI version](https://img.shields.io/pypi/v/doe4all?label=PyPI%20version&cacheSeconds=300)](https://pypi.org/project/doe4all/)
+[![GitHub release](https://img.shields.io/github/v/release/JEstebanMejiaV/doe4all?label=GitHub%20release&cacheSeconds=300)](https://github.com/JEstebanMejiaV/doe4all/releases)
 [![Python](https://img.shields.io/pypi/pyversions/doe4all.svg)](https://pypi.org/project/doe4all/)
-[![CI](https://github.com/JEstebanMejiaV/doe4all/actions/workflows/ci.yml/badge.svg)](https://github.com/JEstebanMejiaV/doe4all/actions/workflows/ci.yml)
+[![Full CI](https://github.com/JEstebanMejiaV/doe4all/actions/workflows/ci-full.yml/badge.svg?branch=main&cacheSeconds=300)](https://github.com/JEstebanMejiaV/doe4all/actions/workflows/ci-full.yml)
 [![Documentation](https://img.shields.io/badge/docs-online-4c8bf5.svg)](https://jestebanmejiav.github.io/doe4all/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/JEstebanMejiaV/doe4all/blob/main/LICENSE)
 
@@ -35,7 +35,14 @@ pip install "doe4all[plots]"   # adds matplotlib plots
 Python 3.10 or later is supported. The project is currently **alpha software**: the API
 may change before `1.0.0`, and compatibility changes are recorded in the
 [change log](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md).
-The examples below use the conventional alias `import doe4all as doe`.
+The current stable PyPI release is `0.4.0`; restricted-design extensions are being
+prepared for `0.4.1`. The examples below use the conventional alias `import doe4all as doe`.
+
+Verify the installed version with:
+
+```bash
+python -c "import doe4all; print(doe4all.__version__)"
+```
 
 ## Everyday questions in 30 seconds
 
@@ -180,6 +187,33 @@ estimability checks, randomization-unit warnings, residual diagnostics and lack-
 information. See the [advanced analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/)
 and the [inference API reference](https://jestebanmejiav.github.io/doe4all/api/inference/).
 
+```python
+report = doe.analyze_experiment(
+    runs,
+    response="strength",
+    factors=["temperature", "pressure"],
+    randomized_by={"temperature": "run", "pressure": "run"},
+    practical_difference=2,
+)
+print(report.comparisons)
+print(report.warnings)
+```
+
+The main result is organized as:
+
+```python
+report.anova          # model terms and tests
+report.effects        # effect sizes and practical thresholds
+report.comparisons    # differences and simultaneous intervals
+report.estimability   # missing cells and rank checks
+report.diagnostics    # residuals, leverage and Cook's distance
+```
+
+The input table should include the measured response, every factor that changed, and the
+identifier for each independent experimental unit. Add covariates, block identifiers or
+whole-plot identifiers when the design used them. A repeated measurement is not an
+independent replicate unless the experimental procedure made it independent.
+
 The development branch also adds restricted-design helpers for mixed-level subsets,
 blocked factorials and response surfaces, constrained mixture regions, supersaturated
 screening and scaling samples from the unit hypercube.
@@ -191,6 +225,7 @@ screening and scaling samples from the unit hypercube.
 | --- | --- |
 | Answer a small everyday question | [`doe4all.personal`](https://jestebanmejiav.github.io/doe4all/personal/) |
 | Compare designs for a question and a budget | [`doe4all.planning`](https://jestebanmejiav.github.io/doe4all/api/planning/) and the [design guide](https://jestebanmejiav.github.io/doe4all/design/) |
+| Analyze an experiment imported from another tool | [`doe4all.inference`](https://jestebanmejiav.github.io/doe4all/api/inference/) and the [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) |
 | Generate a factorial, screening or response-surface design | [`doe4all.design`](https://jestebanmejiav.github.io/doe4all/api/design/) |
 | Run ANOVA, estimate effects or check a model | [`doe4all.analysis`](https://jestebanmejiav.github.io/doe4all/api/analysis/) and the [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) |
 | Choose a sample size | [`doe4all.power`](https://jestebanmejiav.github.io/doe4all/api/power/) and the [power guide](https://jestebanmejiav.github.io/doe4all/power/) |
@@ -212,6 +247,7 @@ the main API remains focused on technical work.
 | --- | --- |
 | `doe4all.planning` | Study cards, factor metadata, admissible candidates, design proposals and comparisons, alias reports, nested and partially crossed designs, batches, CSV and JSON export |
 | `doe4all.design` | Factorial, fractional factorial, screening, blocked, split-plot, response-surface, mixture, space-filling and optimal designs |
+| `doe4all.inference` | Imported-experiment analysis, estimability, planned comparisons, practical effects and diagnostics |
 | `doe4all.analysis` | ANOVA, effects, linear models, confidence and prediction intervals, diagnostics, curvature and lack-of-fit checks, response surfaces and desirability |
 | `doe4all.posthoc` | Pairwise comparisons and p-value adjustment |
 | `doe4all.nonparametric` | Kruskal-Wallis, Friedman, Welch ANOVA and permutation ANOVA |
@@ -247,8 +283,10 @@ and in this README, so the examples stay in sync with the code.
 ## Scope and limitations
 
 - The project is alpha software. Public APIs may change before `1.0.0`.
-- The `0.3.0` planning layer proposes and compares designs, but it cannot guarantee
-  that physical runs are independent. The experimental procedure must enforce that.
+- The `0.4.0` inference layer reports model and design limitations, but it cannot repair
+  missing cells, confounding or an invalid randomization procedure.
+- The `0.4.1` restricted-design extensions are experimental; validate their statistical
+  properties and process feasibility before using them for costly runs.
 - Power calculations for dependent observations and complex sequential designs are
   not automatic. Use the validated methods in `doe4all.power` and
   `doe4all.simulation`, or plan those extensions separately.

@@ -20,6 +20,8 @@ minor releases may include API changes before `1.0.0`.
 
 - Expanded the personal experiments guide with a function chooser, workflow, lower-is-better
   example, output interpretation and common data mistakes.
+- Improved the README with the advanced-analysis quickstart, input requirements, dynamic
+  badges, current release status and clearer limitations.
 - Simplified README availability wording now that the documented APIs are part of the release.
 
 ## [0.4.0] - 2026-12-31
