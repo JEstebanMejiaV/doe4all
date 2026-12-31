@@ -41,6 +41,8 @@ minor releases may include API changes before `1.0.0`.
 ### Documentation
 
 - Added the advanced inference API reference and analysis guide examples.
+- Updated the README, API index and roadmap for the restricted-design extensions.
+- CI now requires a `CHANGELOG.md` entry for user-facing source or documentation changes.
 
 ## [0.3.1] - 2026-12-31
 

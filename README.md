@@ -12,8 +12,9 @@ observational studies. It takes you from a question and a budget to a randomized
 sheet, and from the measured results to effects, uncertainty and diagnostics.
 Everything is a pandas `DataFrame`, so each step can be inspected, edited or exported.
 
-- **Plan:** factorial, fractional, screening, blocked, split-plot, response-surface,
-  mixture, nested and optimal designs, compared under the same budget and model.
+- **Plan:** factorial, fractional, generalized-subset, screening, blocked, split-plot,
+  response-surface, mixture, nested and optimal designs, compared under the same budget
+  and model.
 - **Analyze:** ANOVA, advanced inference for imported experiments, practical effects,
   planned comparisons, linear and generalized linear models, mixed models,
   multiple comparisons, response surfaces and residual diagnostics.
@@ -62,9 +63,10 @@ or open the [personal quickstart in Google Colab](https://colab.research.google.
 
 ## A complete technical experiment (available from 0.3.0)
 
-> The current PyPI release is `0.3.1`. The planning APIs used in this section
+> The current PyPI release is `0.4.0`. The planning APIs used in this section
 > (`StudySpec`, `propose_designs` and `randomized_factorial`) are available from
-> `doe4all 0.3.0`. Install from `main` only if you need the 0.4.0 analysis work before
+> `doe4all 0.3.0`. The imported-experiment analysis is available from `doe4all 0.4.0`.
+> Install from `main` only if you need the 0.4.1 restricted-design extensions before
 > the next PyPI release.
 
 The goal: find the temperature and pressure that make a molded part strongest, with a
@@ -169,6 +171,19 @@ time would have missed this.
 
 The [design guide](https://jestebanmejiav.github.io/doe4all/design/) and the
 [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) explain each step.
+
+## Imported experiment analysis (available from 0.4.0)
+
+Use `doe.analyze_experiment` when the run sheet was created outside doe4all. The report
+combines ANOVA, practical effects, planned comparisons, simultaneous intervals,
+estimability checks, randomization-unit warnings, residual diagnostics and lack-of-fit
+information. See the [advanced analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/)
+and the [inference API reference](https://jestebanmejiav.github.io/doe4all/api/inference/).
+
+The development branch also adds restricted-design helpers for mixed-level subsets,
+blocked factorials and response surfaces, constrained mixture regions, supersaturated
+screening and scaling samples from the unit hypercube.
+
 
 ## Choose a starting point
 
