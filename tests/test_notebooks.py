@@ -8,6 +8,7 @@
 
 import importlib.util
 import pathlib
+import re
 import sys
 
 import matplotlib
@@ -38,9 +39,14 @@ def _read(path):
     return nbformat.read(path, as_version=4)
 
 
-def test_there_are_twelve_notebooks_matching_the_sources():
-    assert len(NOTEBOOKS) == 12
-    assert [p.stem for p in NOTEBOOKS] == [p.stem for p in SOURCES]
+def test_notebook_inventory_matches_sources_index_and_navigation():
+    expected = [p.with_suffix(".ipynb").name for p in SOURCES]
+    index = (NB_DIR / "index.md").read_text(encoding="utf-8")
+    nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    assert expected
+    assert [p.name for p in NOTEBOOKS] == expected
+    assert sorted(re.findall(r"\]\(([^()/]+\.ipynb)\)", index)) == expected
+    assert sorted(re.findall(r"notebooks/([^/\s]+\.ipynb)", nav)) == expected
 
 
 @pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.stem)

@@ -10,7 +10,7 @@
 #
 # ## Question
 #
-# Did the follow-up programme reduce readmissions or raise sales?
+# Did follow-up reduce readmissions? In a separate study, did a price cut raise sales?
 #
 # ## Why it matters
 #
@@ -33,8 +33,8 @@
 # 4. Quantify the uncertainty with a bootstrap.
 # 5. Use a second design, **difference-in-differences**, for a policy applied to some stores.
 #
-# The data are simulated with a **true effect of −5 percentage points**, hidden from the
-# analysis, so we can see how close each method gets.
+# The simulation subtracts five percentage points from each patient's baseline risk,
+# subject to a 1 % floor. We can calculate the average change in risk directly.
 
 # %%
 %matplotlib inline
@@ -80,8 +80,12 @@ risk = 1 / (1 + np.exp(-(
     -1.3 + 0.7 * patients["severity"] + 0.5 * patients["comorbidities"]
     + 0.3 * patients["prior_admissions"] + 0.1 * patients["age"]
 )))
-readmitted = (rng.random(n) < np.clip(risk - 0.05 * program, 0.01, 0.99)).astype(float)
+untreated_risk = np.clip(risk, 0.01, 0.99)
+treated_risk = np.clip(risk - 0.05, 0.01, 0.99)
+truth = (treated_risk - untreated_risk).mean()
+readmitted = (rng.random(n) < np.where(program == 1, treated_risk, untreated_risk)).astype(float)
 
+print(f"Simulated average risk change across all patients = {truth:+.4f}")
 patients.assign(program=program, readmitted=readmitted).head()
 
 # %% [markdown]
@@ -110,8 +114,9 @@ print(f"naive difference          : {naive:+.3f}")
 # The **propensity score** is each patient's probability of being enrolled given their
 # covariates. It condenses four covariates into one number: patients with the same score
 # have, in expectation, the same covariate distribution whether or not they were enrolled,
-# so comparing them is (nearly) like a randomized comparison. We estimate it with a
-# logistic regression.
+# provided the score model is correct. Interpreting an adjusted difference as causal
+# also requires that we measured all common causes of enrollment and readmission.
+# We estimate the score with a logistic regression.
 
 # %%
 ps = d.propensity_scores(patients, program)
@@ -128,18 +133,19 @@ fig.tight_layout()
 
 # %% [markdown]
 # **Overlap check.** Enrolled patients have higher scores, as expected, but the two
-# histograms share almost the whole range. For every kind of enrolled patient there are
-# similar non-enrolled patients to compare with. If the groups barely overlapped, no method
-# could fix it, and you would have to restrict the question to the region where they do.
+# histograms overlap in the middle. Controls are scarce at high scores. Check how
+# many patients actually find a match before interpreting the matched estimate.
 #
 # ### Balance before and after adjustment
 #
 # The **standardized mean difference (SMD)** of a covariate measures how far apart the
-# groups are, in standard-deviation units. A common rule: |SMD| < 0.1 is balanced.
+# groups are, in standard-deviation units. We flag absolute SMDs above 0.1 for
+# review. An undefined SMD due to separation also requires attention.
 
 # %%
 before = d.balance_table(patients, program)
-weights = np.where(program == 1, 1 / ps, 1 / (1 - ps))  # inverse-probability weights
+bounded = np.clip(ps, 0.01, 0.99)  # same limits as ate_ipw and ate_aipw
+weights = np.where(program == 1, 1 / bounded, 1 / (1 - bounded))
 after = d.balance_table(patients, program, weights)
 pd.concat({"unadjusted": before["smd"], "weighted": after["smd"]}, axis=1)
 
@@ -153,7 +159,7 @@ fig.tight_layout()
 # Before adjustment, severity (0.73), comorbidities (0.44) and prior admissions (0.29) are
 # far outside the 0.1 line: the groups are not comparable. After weighting by the inverse
 # probability of the group each patient is actually in, every covariate sits at about zero.
-# The weighted comparison now compares like with like.
+# Weighting has improved balance on these measured means.
 #
 # ## 3. Estimate the effect, several ways
 #
@@ -164,12 +170,15 @@ fig.tight_layout()
 #   propensity and average.
 # - **AIPW** (doubly robust) combines the propensity model with an outcome model, and is
 #   consistent if *either* is right.
-# - **Matching** pairs each enrolled patient with the most similar non-enrolled patient.
+# - **Matching** pairs each enrolled patient with the closest control by score,
+#   provided their scores differ by at most 0.02. A control can be used repeatedly.
 
 # %%
 pairs = d.match_nearest(ps, program, caliper=0.02)
 matched = readmitted[pairs["treated_idx"]].mean() - readmitted[pairs["control_idx"]].mean()
 print(f"{len(pairs)} of {int(program.sum())} enrolled patients matched within a caliper of 0.02")
+print(f"{pairs['control_idx'].nunique()} distinct controls, {program.sum() - len(pairs)} unmatched patients")
+assert (pairs["distance"] <= 0.02).all()
 
 estimates = pd.Series(
     {
@@ -184,30 +193,29 @@ estimates = pd.Series(
 estimates.round(3).to_frame()
 
 # %% [markdown]
-# The naive estimate is +0.084 (wrong sign). All four adjusted estimators land between
-# −0.047 and −0.054, next to the true −0.05. Agreement across methods that rely on
-# different assumptions is reassuring.
+# The naive estimate is +0.084 (wrong sign). IPW and AIPW target the average over
+# all patients. Stratification retains strata with both groups. Matching estimates
+# the effect among the **1,360 matched enrollees**, excluding 16 of the original
+# 1,376. Controls contribute once for each pair in which they appear. The estimates
+# are close here, but the populations can differ in their response to treatment.
 #
 # ## 4. Uncertainty
 #
-# A point estimate says little without an interval. The **bootstrap** resamples patients
-# with replacement and recomputes the *whole* pipeline (including the propensity model) on
-# each resample.
+# The point estimates above share one propensity fit. For the **IPW and AIPW
+# intervals only**, resample patients with their covariates, enrollment and outcome
+# together. IPW explicitly refits the propensity model in each draw. AIPW does so
+# internally when we omit `ps`, and refits its two outcome models. Passing stored
+# scores instead would hold the original propensity fit fixed. We use 100 draws
+# for illustration and would increase that number for precise interval endpoints.
 
 # %%
-def make(estimator):
-    def run(y, x, t):
-        return estimator(y, x, t)
-    return run
-
-
 ci = {}
 ci["IPW"] = d.bootstrap_ci(
-    make(lambda y, x, t: d.ate_ipw(y, t, d.propensity_scores(x, t))),
+    lambda y, x, t: d.ate_ipw(y, t, d.propensity_scores(x, t)),
     readmitted, patients, program, n_boot=100, seed=1,
 )
 ci["AIPW"] = d.bootstrap_ci(
-    make(lambda y, x, t: d.ate_aipw(y, x, t)), readmitted, patients, program, n_boot=100, seed=1,
+    d.ate_aipw, readmitted, patients, program, n_boot=100, seed=1,
 )
 
 fig, ax = plt.subplots(figsize=(7.5, 3.6))
@@ -216,11 +224,11 @@ ax.scatter(estimates.values, range(len(estimates)), s=70, zorder=3, c="C0")
 for name, (lo, hi) in ci.items():
     k = labels.index(name)
     ax.hlines(k, lo, hi, color="C0", lw=3)
-ax.axvline(-0.05, color="green", ls=":", label="true effect")
+ax.axvline(truth, color="green", ls=":", label="true population average")
 ax.axvline(0, color="red", ls="--")
 ax.set_yticks(range(len(estimates)), labels)
 ax.set_xlabel("Change in readmission probability")
-ax.set_title("Effect estimates (bars: 95% bootstrap intervals)")
+ax.set_title("Effect estimates with 95% bootstrap intervals for IPW and AIPW")
 ax.legend()
 fig.tight_layout()
 print({k: tuple(round(v, 3) for v in val) for k, val in ci.items()})
@@ -343,8 +351,9 @@ print(f"effect of the price cut: {did_fit.coefficients.loc['treated', 'estimate'
 # ## Answer
 #
 # - Naively the program looks harmful (+8 points), because enrolled patients were sicker.
-# - After adjusting (IPW, stratification, matching and AIPW), the program reduces
-#   readmissions by about 5 percentage points (95 % interval roughly −8 to −2).
+# - IPW and AIPW estimate a reduction of about 5 percentage points across all
+#   patients (95 % intervals roughly −8 to −2). The matched estimate is similar
+#   for those enrollees with a nearby control.
 # - The price cut raised sales by about 5.4 units per store-period (95 % interval roughly
 #   3.7 to 7.2) according to difference-in-differences, with no pre-trend.
 #

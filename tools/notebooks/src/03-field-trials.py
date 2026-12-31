@@ -69,8 +69,11 @@ n = d.sample_size_anova(effect_size=f, k=4, alpha=0.05, power=0.80)
 print(f"effect size f = {f:.2f}  ->  {n} plots per variety for 80% power")
 
 # %% [markdown]
-# Six plots per variety is what you need to detect a difference of this size 80 % of
-# the time. If the true differences were half as large, you would need about four times
+# Six plots per variety is a planning estimate for the **global one-way ANOVA**
+# using the assumed within-block noise. Blocking changes the residual degrees of
+# freedom. The calculation gives no power guarantee for an individual comparison
+# after multiplicity correction. If the differences were half as large, the
+# one-way calculation would call for about four times
 # as many plots: the number grows with the square of the ratio of noise to effect.
 # That is the cost of a noisy field, and the reason to block.
 
@@ -200,15 +203,17 @@ ax.errorbar(contrasts["estimate"], y,
             fmt="o", capsize=5)
 ax.axvline(0, color="red", ls="--")
 ax.set_yticks(y, [i.replace("variety[", "").replace("]", "") for i in contrasts.index])
-ax.set_xlabel("Yield difference from Alba (t/ha), 95% CI")
+ax.set_xlabel("Yield difference from Alba (t/ha), individual 95% CI")
 ax.set_title("Variety contrasts adjusted for blocks")
 fig.tight_layout()
 
 # %% [markdown]
-# Cima is about 0.9 t/ha above Alba, and its interval stays above zero. After the Holm
-# correction its p-value is borderline (about 0.055): with six blocks the trial was planned
-# to detect differences of this size, so a seventh block would settle it. Brio and Duna
-# are indistinguishable from Alba.
+# Cima averaged 0.94 t/ha more than Alba. The **individual** 95% interval
+# (0.18 to 1.70 t/ha) excludes zero, consistent with the raw p-value of 0.018.
+# Holm adjusts for all three comparisons with Alba. The smallest adjusted p-value
+# is about 0.055, so none meets the family threshold of 0.05. The global ANOVA
+# tests a different hypothesis and can still detect variation among varieties.
+# More blocks could improve precision. A seventh block cannot guarantee a decision.
 #
 # Check the model's assumptions before trusting the numbers:
 
@@ -352,10 +357,10 @@ print(mixed.summary())
 #
 # ## Answer
 #
-# - A six-block design detects a 0.9 t/ha difference; blocks absorbed 76 % of the total
-#   variation.
-# - Cima is the best candidate (about 0.9 t/ha above Alba), borderline after multiplicity
-#   correction; one more block would settle it.
+# - The six-block trial found evidence of overall variation among varieties.
+#   Blocks accounted for about 76 % of the total variation.
+# - Cima had the highest observed yield, about 0.94 t/ha above Alba.
+#   The Holm-adjusted comparison is inconclusive at 5 %.
 # - Drip irrigation and enriched fertilizer each increase yield, with no strong
 #   interaction; irrigation must be judged against whole-plot error.
 #

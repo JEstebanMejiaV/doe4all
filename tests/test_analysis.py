@@ -69,6 +69,74 @@ def test_anova_split_plot_error_terms():
     assert tab.loc["S", "F"] == pytest.approx(
         tab.loc["S", "mean_sq"] / tab.loc["Residual", "mean_sq"]
     )
+    sizes = d.effect_sizes(tab.sort_index())
+    for term, error in (
+        ("W", "Whole-plot error"),
+        ("S", "Residual"),
+        ("W:S", "Residual"),
+    ):
+        assert tab.loc[term, "error_term"] == error
+        ss, ms_error = tab.loc[term, "sum_sq"], tab.loc[error, "mean_sq"]
+        assert sizes.loc[term, "partial_eta_sq"] == pytest.approx(
+            ss / (ss + tab.loc[error, "sum_sq"])
+        )
+        assert sizes.loc[term, "omega_sq"] == pytest.approx(
+            max(0, (ss - ms_error) / (tab.loc["Total", "sum_sq"] + ms_error))
+        )
+
+
+def test_subplot_readings_cannot_replicate_the_whole_plot():
+    df = pd.DataFrame(
+        {
+            "plot": [1] * 4 + [2] * 4,
+            "oven": ["low"] * 4 + ["high"] * 4,
+            "dose": [0, 0, 1, 1] * 2,
+            "y": [9, 11, 11, 13, 19, 21, 21, 23],
+        }
+    )
+    table = d.anova(df, "y", ["dose", "oven"], whole_plot="plot")
+    assert table.loc["Whole-plot error", "df"] == 0
+    assert np.isnan(table.loc["Whole-plot error", "mean_sq"])
+    assert table.loc["oven", ["F", "p_value"]].isna().all()
+    assert table.loc["dose", "F"] == pytest.approx(4.0)
+    sizes = d.effect_sizes(table)
+    assert sizes.loc["oven", "eta_sq"] == pytest.approx(200 / 216)
+    assert sizes.loc["oven", ["partial_eta_sq", "omega_sq"]].isna().all()
+    assert sizes.loc["dose", "partial_eta_sq"] == pytest.approx(0.5)
+    with pytest.raises(ValueError, match="error_term"):
+        d.effect_sizes(table.drop(columns="error_term"))
+
+
+@pytest.mark.parametrize("value", [7, 0.1])
+def test_constant_responses_do_not_produce_significance(value):
+    df = pd.DataFrame({"x": [-1, -1, 1, 1, 0, 0, 0], "y": value})
+    tests = [
+        (lambda: d.anova_oneway(df.iloc[:4], "y", "x"), "x"),
+        (lambda: d.anova(df, "y", ["x"]), "x"),
+        (lambda: d.anova(df, "y", ["x"], typ=3), "x"),
+        (lambda: d.curvature_test(df, "y", ["x"]), "Curvature"),
+        (lambda: d.lack_of_fit(d.fit(df, "y", "x")), "Lack of fit"),
+    ]
+    for run, term in tests:
+        with pytest.warns(UserWarning, match="no variation"):
+            table = run()
+        assert table.loc[term, "sum_sq"] == 0
+        assert table.loc[term, ["F", "p_value"]].isna().all()
+
+
+def test_zero_error_distinguishes_exact_fit_from_real_differences():
+    data = pd.DataFrame({"x": [-1, -1, 0, 0, 1, 1], "y": [1, 1, 2, 2, 3, 3]})
+    with pytest.warns(UserWarning, match="no variation"):
+        exact = d.lack_of_fit(d.fit(data, "y", "x"))
+    assert np.isnan(exact.loc["Lack of fit", "p_value"])
+    data.loc[data["x"] == 0, "y"] = 5
+    for table in (
+        d.anova_oneway(data, "y", "x"),
+        d.curvature_test(data, "y", ["x"]),
+        d.lack_of_fit(d.fit(data, "y", "x")),
+    ):
+        assert table.iloc[0]["F"] == np.inf
+        assert table.iloc[0]["p_value"] == 0
 
 
 def test_anova_errors():
@@ -107,9 +175,59 @@ def test_effects_errors():
         d.factorial_effects(design, [1, 2, 3])
     with pytest.raises(ValueError):
         d.factorial_effects(design.replace(1, 2), [1, 2, 3, 4])
+    with pytest.raises(ValueError, match="finite"):
+        d.factorial_effects(design, [1, 2, np.nan, 4])
+
+
+def test_unbalanced_factorial_effects_use_estimable_contrasts():
+    design = pd.DataFrame({"A": [-1, -1, 1]})
+    assert d.factorial_effects(design, [9, 9, 9]).loc["A", "effect"] == 0
+    assert d.factorial_effects(design, [2, 4, 9]).loc["A", "effect"] == pytest.approx(6)
+    # Equal cell weighting. A changes the mean by 4 at low B and 8 at high B.
+    two = pd.DataFrame({"A": [-1, -1, -1, 1, 1], "B": [-1, -1, 1, -1, 1]})
+    effects = d.factorial_effects(two, [1, 3, 10, 6, 18])
+    assert effects.loc["A", "effect"] == pytest.approx(6)
+    assert effects.loc["A:B", "effect"] == pytest.approx(2)
+    with pytest.raises(ValueError, match="not estimable"):
+        d.factorial_effects(two.iloc[:-1], [1, 3, 10, 6])
+    with pytest.raises(ValueError, match="intercept"):
+        d.factorial_effects(design.iloc[:2], [9, 9])
+
+
+def test_balance_alone_is_insufficient_for_signed_sums():
+    # Both factors have three observations at each level but A and B covary.
+    design = pd.DataFrame({"A": [-1, -1, -1, 1, 1, 1], "B": [-1, -1, 1, -1, 1, 1]})
+    estimates = d.factorial_effects(design, 9 + 2 * design["B"], max_order=1)
+    assert estimates.loc["A", "effect"] == pytest.approx(0)
+    assert estimates.loc["B", "effect"] == pytest.approx(4)
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_aliases_are_one_signal_and_zero_pse_cannot_select_effects(sign):
+    design = d.fractional_factorial("a b c d=abc")
+    design["d"] *= sign
+    y = 3 * design["a"] * design["b"]
+    effects = d.factorial_effects(design, y)["effect"]
+    label = "a:b = c:d" if sign == 1 else "a:b = -c:d"
+    assert len(effects) == 7
+    assert effects[label] == 6
+    assert (effects.drop(label) == 0).all()
+    with pytest.warns(UserWarning, match="zero"):
+        result = d.lenth(effects)
+    assert result.pse == 0
+    assert np.isnan(result.margin_of_error)
+    assert np.isnan(result.simultaneous_margin)
+    assert result.active == []
+    assert "unavailable" in result.summary()
+
+    augmented = pd.concat([design, design.assign(d=-design["d"])])
+    separated = d.factorial_effects(augmented, 3 * augmented["a"] * augmented["b"])
+    assert separated.loc["a:b", "effect"] == 6
+    assert separated.loc["c:d", "effect"] == 0
 
 
 # Feature: doe-library, Property 17: Lenth scale equivariance
+@pytest.mark.filterwarnings("ignore:Lenth's pseudo standard error is zero:UserWarning")
 @given(
     st.lists(st.floats(-20, 20, allow_nan=False), min_size=7, max_size=15),
     st.floats(0.1, 10),
@@ -118,9 +236,11 @@ def test_lenth_scale_equivariance(vals, c):
     e = pd.Series(vals, index=[f"e{i}" for i in range(len(vals))])
     a, b = d.lenth(e), d.lenth(e * c)
     assert b.pse == pytest.approx(a.pse * c, rel=1e-9, abs=1e-9)
-    assert b.margin_of_error == pytest.approx(a.margin_of_error * c, rel=1e-9, abs=1e-9)
+    assert b.margin_of_error == pytest.approx(
+        a.margin_of_error * c, rel=1e-9, abs=1e-9, nan_ok=True
+    )
     assert b.simultaneous_margin == pytest.approx(
-        a.simultaneous_margin * c, rel=1e-9, abs=1e-9
+        a.simultaneous_margin * c, rel=1e-9, abs=1e-9, nan_ok=True
     )
     assert a.active == b.active or abs(e).sub(a.margin_of_error).abs().min() < 1e-6
 
@@ -149,6 +269,8 @@ def test_lenth_detects_large_effects():
     assert res.active == [eff.index[0]]
     with pytest.raises(ValueError):
         d.lenth(pd.Series([1.0, 2.0]))
+    with pytest.raises(ValueError, match="finite"):
+        d.lenth(pd.Series([1.0, 2.0, np.inf]))
 
 
 # Feature: doe-library, Property 18: Post-hoc equivalence with scipy

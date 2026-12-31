@@ -126,13 +126,20 @@ def contour_plot(fit_result, x: str, y: str, fixed=None, n: int = 40, ax=None):
 
 
 def balance_plot(before: pd.DataFrame, after: pd.DataFrame, ax=None):
-    """Absolute SMD per covariate before and after adjustment (love plot)."""
+    """Plot absolute SMD and flag separated covariates in the tick labels."""
     ax = _axes(ax)
     pos = np.arange(len(before))
-    ax.scatter(before["smd"].abs(), pos, label="before")
-    ax.scatter(after["smd"].reindex(before.index).abs(), pos, label="after")
+    labels = [str(name) for name in before.index]
+    for stage, table in (("before", before), ("after", after)):
+        scores = table["smd"].reindex(before.index).abs().to_numpy(dtype=float)
+        valid = np.isfinite(scores)
+        ax.scatter(scores[valid], pos[valid], label=stage)
+        for i in pos[~valid]:
+            separated = before.index[i] in table.attrs.get("separated", [])
+            status = "separated" if separated else "undefined"
+            labels[i] += f" ({status} {stage})"
     ax.set_yticks(pos)
-    ax.set_yticklabels(list(before.index))
+    ax.set_yticklabels(labels)
     ax.axvline(0.1, color="gray", linestyle="--")
     ax.set_xlabel("|SMD|")
     ax.legend()
@@ -148,7 +155,7 @@ def pareto_plot(effects, margin=None, ax=None):
     ax = _axes(ax)
     e = _effect_series(effects).abs().sort_values(ascending=False)
     ax.bar([str(i) for i in e.index], e.to_numpy())
-    if margin is not None:
+    if margin is not None and np.isfinite(float(margin)):
         ax.axhline(float(margin), color="red", linestyle="--", label="margin")
         ax.legend()
     ax.set_ylabel("|Effect|")
