@@ -12,11 +12,23 @@ import doe4all as d
 full = d.full_factorial({"temp": [150, 180], "time": [10, 20, 30]}, replicates=2)
 print(len(full))
 
+# A randomized 2 x 2 experiment with three independent runs per combination
+runs = d.randomized_factorial(
+    {"temperature": [150, 180], "pressure": [10, 20]},
+    replicates=3,
+    seed=7,
+)
+print(runs)
+
 # A 2^(4-1) fraction with D = ABC
 frac = d.fractional_factorial("a b c d=abc")
 print(d.resolution("a b c d=abc"))
 print(d.alias_structure("a b c d=abc"))
 ```
+
+`randomized_factorial` keeps one `replicate` label for each planned run and
+assigns the actual execution order in `run`. The output has 12 rows: four
+temperature-pressure combinations, three runs per combination.
 
 Screening designs study many factors in few runs:
 

@@ -40,6 +40,28 @@ def full_factorial(levels: Mapping[str, Sequence], replicates: int = 1) -> pd.Da
     return pd.DataFrame(rows, columns=list(levels))
 
 
+def randomized_factorial(
+    levels: Mapping[str, Sequence],
+    replicates: int = 1,
+    seed: int | None = None,
+) -> pd.DataFrame:
+    """Randomized full factorial with labeled independent replicates.
+
+    Every combination in ``levels`` appears ``replicates`` times. The
+    ``replicate`` column identifies the planned independent run for each
+    combination, and ``run`` records the randomized execution order.
+    """
+    check_int("replicates", replicates, 1)
+    base = full_factorial(levels)
+    out = pd.concat(
+        [base.assign(replicate=i) for i in range(1, replicates + 1)],
+        ignore_index=True,
+    )
+    out = out.iloc[_rng(seed).permutation(len(out))].reset_index(drop=True)
+    out.insert(0, "run", np.arange(1, len(out) + 1))
+    return out
+
+
 def _parse_generators(generators: str):
     """Return (base letters, {generated letter: word}, legacy words)."""
     if not isinstance(generators, str):

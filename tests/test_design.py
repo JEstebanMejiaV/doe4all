@@ -241,6 +241,50 @@ def test_randomize_permutation(levels, reps, seed):
     assert got.sort_index().equals(want.sort_index())
 
 
+def test_randomized_factorial_temperature_pressure_design():
+    design = d.randomized_factorial(
+        {"temperature": [150, 180], "pressure": [10, 20]},
+        replicates=3,
+        seed=7,
+    )
+
+    assert list(design.columns) == ["run", "temperature", "pressure", "replicate"]
+    assert list(design["run"]) == list(range(1, 13))
+    assert set(design["replicate"]) == {1, 2, 3}
+    assert (
+        design.groupby(["temperature", "pressure"], sort=True)["replicate"]
+        .value_counts()
+        .eq(1)
+        .all()
+    )
+    assert len(design.groupby(["temperature", "pressure"])) == 4
+    assert design.groupby(["temperature", "pressure"]).size().eq(3).all()
+    canonical = pd.concat(
+        [
+            d.full_factorial({"temperature": [150, 180], "pressure": [10, 20]}).assign(
+                replicate=i
+            )
+            for i in range(1, 4)
+        ],
+        ignore_index=True,
+    )
+    assert not design[["temperature", "pressure", "replicate"]].equals(canonical)
+
+    expected = d.randomized_factorial(
+        {"temperature": [150, 180], "pressure": [10, 20]},
+        replicates=3,
+        seed=7,
+    )
+    pd.testing.assert_frame_equal(design, expected)
+
+
+def test_randomized_factorial_requires_positive_replicates():
+    with pytest.raises(ValueError):
+        d.randomized_factorial({"temperature": [150, 180], "pressure": [10, 20]}, 0)
+    with pytest.raises(TypeError):
+        d.randomized_factorial({"temperature": [150, 180], "pressure": [10, 20]}, 1.5)
+
+
 # Feature: doe-library, Property 13: Design evaluation metrics
 @given(st.integers(2, 5))
 def test_evaluate_design(k):
