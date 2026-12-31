@@ -14,7 +14,8 @@ Everything is a pandas `DataFrame`, so each step can be inspected, edited or exp
 
 - **Plan:** factorial, fractional, screening, blocked, split-plot, response-surface,
   mixture, nested and optimal designs, compared under the same budget and model.
-- **Analyze:** ANOVA, effects, linear and generalized linear models, mixed models,
+- **Analyze:** ANOVA, advanced inference for imported experiments, practical effects,
+  planned comparisons, linear and generalized linear models, mixed models,
   multiple comparisons, response surfaces and residual diagnostics.
 - **Plan the sample size:** analytical power for common tests and simulation for any
   design and model.
@@ -61,9 +62,9 @@ or open the [personal quickstart in Google Colab](https://colab.research.google.
 
 ## A complete technical experiment (available from 0.3.0)
 
-> The current PyPI release is `0.3.0`. The planning APIs used in this section
+> The current PyPI release is `0.3.1`. The planning APIs used in this section
 > (`StudySpec`, `propose_designs` and `randomized_factorial`) are available from
-> `doe4all 0.3.0`. Install from `main` only if you need the 0.3.1 fixes before
+> `doe4all 0.3.0`. Install from `main` only if you need the 0.4.0 analysis work before
 > the next PyPI release.
 
 The goal: find the temperature and pressure that make a molded part strongest, with a
