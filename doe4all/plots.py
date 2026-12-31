@@ -476,3 +476,126 @@ normal_probability_plot = normal_plot
 semi_normal_plot = half_normal_plot
 response_surface = response_surface_plot
 confounding_terms_plot = confounding_map
+
+
+def _power_line(comparison, column, label, ax):
+    ax = _axes(ax)
+    data = comparison.plans.sort_values(column)
+    ax.plot(data[column], data.analytical_power, "o-", label="Planned power")
+    if column == "total_cost":
+        ax.axvline(
+            comparison.assumptions["budget"], ls=":", color="firebrick", label="Budget"
+        )
+    ax.axhline(
+        comparison.assumptions["target_power"], ls="--", color="teal", label="Target"
+    )
+    ax.set(xlabel=label, ylabel="Power", ylim=(0, 1.02))
+    ax.legend()
+    return ax
+
+
+def power_curve(comparison, ax=None):
+    """Plot analytical power against total runs."""
+    return _power_line(comparison, "runs", "Runs", ax)
+
+
+def power_cost_plot(comparison, ax=None):
+    """Plot analytical power with spending and power limits."""
+    return _power_line(comparison, "total_cost", "Total cost", ax)
+
+
+def minimum_detectable_effect_plot(comparison, ax=None):
+    """Invert the planned t test at each size, including blocked designs."""
+    from scipy.optimize import brentq
+
+    from doe4all.power import _t_power
+
+    ax = _axes(ax)
+    a = comparison.assumptions
+    if a["target_power"] <= a["alpha"]:
+        raise ValueError("target_power must exceed alpha")
+    data = comparison.plans.sort_values("runs")
+    values = []
+    for row in data.itertuples():
+
+        def gap(x):
+            return _t_power(x, row.residual_df, a["alpha"]) - a["target_power"]
+
+        upper = 4.0
+        while gap(upper) < 0:
+            upper *= 2
+        values.append(row.standard_error * brentq(gap, 0, upper))
+    ax.plot(data.runs, values, "o-")
+    ax.set(xlabel="Runs", ylabel="Minimum detectable difference")
+    return ax
+
+
+def power_heatmap(grid, x="effect", y="sigma", ax=None):
+    """Show one rejection rate per cell. Select fixed levels before plotting."""
+    if grid.duplicated([x, y]).any():
+        raise ValueError("filter to a single scenario per cell")
+    ax = _axes(ax)
+    table = grid.pivot(index=y, columns=x, values="rejection_rate")
+    image = ax.imshow(table.to_numpy(), vmin=0, vmax=1, aspect="auto", origin="lower")
+    ax.set_xticks(np.arange(len(table.columns)), labels=table.columns)
+    ax.set_yticks(np.arange(len(table)), labels=table.index)
+    ax.set(xlabel=x, ylabel=y)
+    ax.figure.colorbar(image, ax=ax, label="Rejection rate")
+    return ax
+
+
+def cost_breakdown_plot(comparison, ax=None):
+    """Stack nonzero cost components for each candidate."""
+    data = comparison.plans.set_index("runs")
+    cols = [
+        c for c in data if c.endswith("_cost") and c != "total_cost" and data[c].any()
+    ]
+    if not cols:
+        cols = ["total_cost"]
+    return data[cols].plot.bar(stacked=True, ax=_axes(ax), ylabel="Cost", rot=0)
+
+
+def break_even_plot(comparison, ax=None):
+    """Net rollout benefit by cumulative sales volume for each plan."""
+    value = comparison.assumptions["benefit"]
+    if not value:
+        raise ValueError("provide UnitBenefit to compare break-even volumes")
+    ax = _axes(ax)
+    units = value["volume"] * value["horizon"]
+    if value["margin_per_unit"]:
+        units = max(units, 1.1 * comparison.plans.break_even_units.max())
+    x = np.array([0, units])
+    for row in comparison.plans.itertuples():
+        ax.plot(
+            x * 1.0,
+            value["margin_per_unit"] * x - row.total_cost,
+            label=f"{row.runs} runs",
+        )
+    ax.axhline(0, color="grey", ls="--")
+    ax.set(xlabel="Units sold", ylabel="Net benefit")
+    ax.legend()
+    return ax
+
+
+def measurement_tradeoff_plot(options, ax=None):
+    """Label gauge alternatives by cost and power."""
+    ax = _axes(ax)
+    for r in options.itertuples():
+        ax.scatter(r.total_cost, r.analytical_power, label=r.option)
+    ax.set(xlabel="Cost", ylabel="Power")
+    ax.legend()
+    return ax
+
+
+def pareto_frontier(comparison, ax=None):
+    """Highlight cost and precision alternatives that are not dominated."""
+    ax = _axes(ax)
+    data = comparison.plans.sort_values(["total_cost", "standard_error"])
+    best = data[
+        data.standard_error.lt(data.standard_error.cummin().shift(fill_value=np.inf))
+    ]
+    ax.scatter(data.total_cost, data.standard_error, color="grey")
+    ax.plot(best.total_cost, best.standard_error, "o-", label="Efficient plans")
+    ax.set(xlabel="Total cost", ylabel="Standard error")
+    ax.legend()
+    return ax

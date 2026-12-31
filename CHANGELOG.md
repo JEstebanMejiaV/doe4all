@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.2]
+
+### Added
+
+- Joint power sensitivity with `power_sensitivity`, `sensitivity_drivers`.
+
 ## [0.7.1]
 
 ### Added

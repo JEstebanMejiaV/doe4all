@@ -192,6 +192,7 @@ from doe4all.robust import (
     taguchi_analysis,
 )
 from doe4all.selection import SelectionResult, aic, bic, loglik, select_model
+from doe4all.sensitivity import power_sensitivity, sensitivity_drivers
 from doe4all.simulation import PowerResult, power_design, simulate_power
 from doe4all.transform import (
     TransformResult,
@@ -201,12 +202,14 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.7.1"
+__version__ = "0.7.2"
 
 __all__ = [
     "BudgetOptimization",
     "minimum_detectable_effect",
     "optimize_budget",
+    "power_sensitivity",
+    "sensitivity_drivers",
     "__version__",
     "DOptimalResult",
     "DesignReport",
