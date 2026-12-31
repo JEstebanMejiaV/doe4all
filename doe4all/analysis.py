@@ -480,6 +480,7 @@ class FitResult:
     response: str
     leverage: np.ndarray
     model_spec: ModelSpec | None = None
+    row_index: pd.Index | None = None
 
     def _prediction_matrix(self, newdata: pd.DataFrame) -> np.ndarray:
         # Results saved before 0.2.1 retain the original data.
@@ -531,7 +532,7 @@ def fit(data: pd.DataFrame, response: str, formula: str) -> FitResult:
     return FitResult(
         formula, coefs, float(r2), float(adj), res.resid, res.fitted, X,
         res.df_resid, res.sigma2, data.reset_index(drop=True), response, res.leverage,
-        model_spec=spec,
+        model_spec=spec, row_index=data.index.copy(),
     )  # fmt: skip
 
 

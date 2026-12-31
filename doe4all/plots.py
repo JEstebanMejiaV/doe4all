@@ -180,3 +180,149 @@ def fds_plot(curves, ax=None):
     ax.set_ylabel("Scaled prediction variance")
     ax.legend()
     return ax
+
+
+def _diagnostic_table(diagnostics):
+    """Normalize a diagnostic DataFrame, FitAuditReport, or FitResult."""
+    if isinstance(diagnostics, pd.DataFrame):
+        return diagnostics.copy()
+    if hasattr(diagnostics, "diagnostics"):
+        return diagnostics.diagnostics.copy()
+    if hasattr(diagnostics, "residuals") and hasattr(diagnostics, "fitted"):
+        from doe4all.analysis import diagnostics as base_diagnostics
+
+        table = base_diagnostics(diagnostics)
+        table.insert(0, "fitted", np.asarray(diagnostics.fitted, dtype=float))
+        for name in ("run", "order", "block", "replicate", "unit", "batch", "lot"):
+            if name in diagnostics.data.columns and name not in table.columns:
+                table[name] = diagnostics.data[name].to_numpy()
+        return table
+    raise TypeError("diagnostics must be a DataFrame, FitAuditReport or FitResult")
+
+
+def influence_plot(diagnostics, ax=None, *, threshold=None):
+    """Plot leverage against standardized residual size and mark influence."""
+    ax = _axes(ax)
+    table = _diagnostic_table(diagnostics)
+    required = {"leverage", "standardized_residual", "cooks_distance"}
+    missing = required - set(table.columns)
+    if missing:
+        raise KeyError(sorted(missing)[0])
+    x = table["leverage"].to_numpy(float)
+    y = table["standardized_residual"].abs().to_numpy(float)
+    if threshold is None:
+        threshold = 4.0 / max(len(table), 1)
+    colors = np.where(
+        table["cooks_distance"].to_numpy(float) > threshold, "tab:red", "tab:blue"
+    )
+    ax.scatter(x, y, c=colors)
+    ax.axhline(3.0, color="gray", linestyle="--", label="|standardized residual| = 3")
+    ax.axvline(
+        2.0 * table.shape[1] / max(len(table), 1),
+        color="gray",
+        linestyle=":",
+        label="leverage reference",
+    )
+    ax.set_xlabel("Leverage")
+    ax.set_ylabel("|Standardized residual|")
+    ax.set_title("Influence diagnostics")
+    return ax
+
+
+def run_order_plot(diagnostics, order=None, ax=None, *, block=None):
+    """Plot residuals in an explicitly supplied execution order.
+
+    If ``order`` is omitted, a column named ``order`` in the diagnostic table
+    is used.  The input row order is never silently substituted.
+    """
+    ax = _axes(ax)
+    table = _diagnostic_table(diagnostics)
+    if order is None:
+        if "order" not in table:
+            raise ValueError("an explicit order column or sequence is required")
+        order = table["order"]
+    elif isinstance(order, str):
+        if order not in table:
+            raise KeyError(order)
+        order = table[order]
+    order_values = np.asarray(list(order))
+    if len(order_values) != len(table):
+        raise ValueError("order must have the same length as diagnostics")
+    if "residual" not in table:
+        raise KeyError("residual")
+    frame = pd.DataFrame(
+        {"order": order_values, "residual": table["residual"].to_numpy(float)}
+    )
+    if isinstance(block, str) and block in table:
+        frame["block"] = table[block].to_numpy()
+    elif block is None and "block" in table:
+        frame["block"] = table["block"].to_numpy()
+    else:
+        frame["block"] = pd.NA
+    frame = frame.sort_values("order")
+    if frame["block"].isna().all():
+        ax.plot(frame["order"], frame["residual"], marker="o")
+    else:
+        for value, group in frame.groupby("block", dropna=False, sort=False):
+            ax.plot(group["order"], group["residual"], marker="o", label=str(value))
+        ax.legend(title="block")
+    ax.axhline(0, color="gray")
+    ax.set_xlabel("Execution order")
+    ax.set_ylabel("Residual")
+    ax.set_title("Residuals by execution order")
+    return ax
+
+
+def residual_diagnostics_plot(diagnostics, ax=None, *, order=None, block=None):
+    """Complete residual view: fitted, normal, order, block, lag and influence."""
+    plt = _plt()
+    table = _diagnostic_table(diagnostics)
+    fig, axes = plt.subplots(2, 3, squeeze=False)
+    a = axes.ravel()
+    if not {"fitted", "residual"} <= set(table.columns):
+        raise KeyError("fitted")
+    a[0].scatter(table["fitted"], table["residual"])
+    a[0].axhline(0, color="gray")
+    a[0].set_xlabel("Fitted")
+    a[0].set_ylabel("Residual")
+    a[0].set_title("Residuals versus fitted")
+    stats.probplot(table["residual"].to_numpy(float), plot=a[1])
+    a[1].set_title("Normal plot")
+    try:
+        run_order_plot(table, order=order, ax=a[2], block=block)
+    except ValueError:
+        a[2].text(
+            0.5, 0.5, "Provide explicit execution order", ha="center", va="center"
+        )
+        a[2].set_axis_off()
+    if isinstance(block, str) and block in table:
+        table.groupby(block, observed=True)["residual"].mean().plot(kind="bar", ax=a[3])
+        a[3].set_title("Residual mean by block")
+    elif "block" in table:
+        table.groupby("block", observed=True)["residual"].mean().plot(
+            kind="bar", ax=a[3]
+        )
+        a[3].set_title("Residual mean by block")
+    else:
+        a[3].text(0.5, 0.5, "No block supplied", ha="center", va="center")
+        a[3].set_axis_off()
+    ordered = table.sort_values("order") if "order" in table else table
+    a[4].scatter(ordered["residual"].iloc[:-1], ordered["residual"].iloc[1:])
+    a[4].set_xlabel("Residual at previous run")
+    a[4].set_ylabel("Residual at next run")
+    a[4].set_title("Lag plot")
+    if "cooks_distance" in table:
+        labels = table["run"] if "run" in table else table.index
+        a[5].stem(list(labels), table["cooks_distance"].to_numpy(float), basefmt=" ")
+        a[5].set_xlabel("Run")
+        a[5].set_ylabel("Cook's distance")
+        a[5].set_title("Influence by run")
+    else:
+        a[5].set_axis_off()
+    fig.tight_layout()
+    return fig
+
+
+# Public aliases used in reports.
+residual_diagnostic_plot = residual_diagnostics_plot
+complete_residual_plots = residual_diagnostics_plot

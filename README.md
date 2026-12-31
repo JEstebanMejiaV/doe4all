@@ -35,8 +35,7 @@ pip install "doe4all[plots]"   # adds matplotlib plots
 Python 3.10 or later is supported. The project is currently **alpha software**: the API
 may change before `1.0.0`, and compatibility changes are recorded in the
 [change log](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md).
-The current stable PyPI release is `0.4.0`; restricted-design extensions are being
-prepared for `0.4.1`. The examples below use the conventional alias `import doe4all as doe`.
+The current stable PyPI release is `0.5.0`. The examples below use the conventional alias `import doe4all as doe`.
 
 
 
@@ -66,11 +65,9 @@ or open the [personal quickstart in Google Colab](https://colab.research.google.
 
 ## A complete technical experiment
 
-> The current PyPI release is `0.4.0`. This section uses the planning APIs
-> (`StudySpec`, `propose_designs` and `randomized_factorial`). The imported-experiment
-> analysis is documented in the [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/).
-> Install from `main` only if you need the 0.4.1 restricted-design extensions before
-> the next PyPI release.
+> This section uses the planning and diagnosis APIs introduced in `0.5.0`.
+> `StudySpec`, `propose_designs`, `diagnose_experiment` and `interpret_analysis`
+> keep the study card, executed table and conclusion connected.
 
 The goal: find the temperature and pressure that make a molded part strongest, with a
 budget of 12 parts.
@@ -177,10 +174,14 @@ The [design guide](https://jestebanmejiav.github.io/doe4all/design/) and the
 
 ## Imported experiment analysis
 
-Use `doe.analyze_experiment` when the run sheet was created outside doe4all. The report
-combines ANOVA, practical effects, planned comparisons, simultaneous intervals,
-estimability checks, randomization-unit warnings, residual diagnostics and lack-of-fit
-information. See the [advanced analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/)
+Use `doe.diagnose_experiment` when the run sheet was created outside doe4all and you
+want one proposal that connects the study card, the executed table and the conclusion.
+Use `doe.analyze_experiment` directly when the design and unit structure are already
+known. The analysis report combines ANOVA, practical effects, planned comparisons,
+simultaneous intervals, estimability checks, randomization-unit warnings, residual
+diagnostics and lack-of-fit information. The diagnosis adds missing-cell and plan
+checks, alternatives when the unit is ambiguous, traceable claims and a next action.
+See the [advanced analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/)
 and the [inference API reference](https://jestebanmejiav.github.io/doe4all/api/inference/).
 
 ```python
@@ -276,6 +277,124 @@ identifier for each independent experimental unit. Add covariates, block identif
 whole-plot identifiers when the design used them. A repeated measurement is not an
 independent replicate unless the experimental procedure made it independent.
 
+### 5. Ask for a diagnosis and an interpretation
+`diagnose_experiment` combines design recognition, the audit and the existing analysis.
+It keeps the run identifier separate from the experimental unit, so a row order or a
+unique run number is not mistaken for evidence of randomization.
+```python
+import pandas as pd
+
+observed = runs.copy()
+observed["part"] = observed["run"]
+cell_means = {(150, 10): 50, (180, 10): 58, (150, 20): 62, (180, 20): 54}
+observed["strength"] = [
+    cell_means[(temperature, pressure)] + {1: -1, 2: 0, 3: 1}[replicate]
+    for temperature, pressure, replicate in zip(
+        observed["temperature"], observed["pressure"], observed["replicate"]
+    )
+]
+diagnosis = doe.diagnose_experiment(
+    observed,
+    study=study,
+    response="strength",
+    factors=["temperature", "pressure"],
+    unit="part",
+    run="run",
+    randomized_by={"temperature": "part", "pressure": "part"},
+    practical_difference=5,
+)
+print(diagnosis.recognition.summary())
+print(diagnosis.interpretation.summary())
+```
+```text
+Compatible structures: factorial, replicated factorial.
+temperature: 150 vs 180 at pressure=10: change -8 MPa, interval [-10.2466, -5.75339]. This contrast is statistically clear but unfavorable for a higher-is-better response.
+temperature: 150 vs 180 at pressure=20: change +8 MPa, interval [5.75339, 10.2466]. The interval is separated from zero and exceeds the minimum useful change.
+pressure: 10 vs 20 at temperature=150: change -12 MPa, interval [-14.2466, -9.75339]. This contrast is statistically clear but unfavorable for a higher-is-better response.
+pressure: 10 vs 20 at temperature=180: change +4 MPa, interval [1.75339, 6.24661]. The change is clear but does not reach the minimum useful change.
+The effect of temperature depends on pressure: the conditional effects are -8 MPa and +8 MPa.
+The marginal average is +0 MPa and does not summarize these opposite changes.
+The effect of pressure depends on temperature: the conditional effects are -12 MPa and +4 MPa.
+Next action: Confirm the candidate combination on an independent unit.
+```
+The interpretation reports the conditional changes of `-8 MPa` and `+8 MPa` even
+though their marginal average is `0 MPa`. Every claim keeps a source such as
+`comparisons[0]`, and a candidate setting is sent to independent confirmation rather
+than adopted automatically.
+
+If the part identifier is removed, the audit blocks the replicated comparison instead
+of counting repeated readings as independent:
+```python
+without_part = observed.drop(columns="part")
+blocked_audit = doe.audit_experiment(
+    without_part,
+    response="strength",
+    factors=["temperature", "pressure"],
+    run="run",
+)
+blocked_result = doe.analyze_experiment(
+    without_part, "strength", ["temperature", "pressure"]
+)
+blocked_interpretation = doe.interpret_analysis(
+    blocked_result, audit=blocked_audit, study=study
+)
+print(blocked_interpretation.decision)
+print(blocked_interpretation.narrative)
+```
+```text
+review_data
+temperature: 150 vs 180 at pressure=10: change -8 MPa, interval [-10.2466, -5.75339].
+temperature: 150 vs 180 at pressure=20: change +8 MPa, interval [5.75339, 10.2466].
+Missing the experimental-unit identifier (part or plot); readings cannot be counted as independent replicates.
+```
+The same audit reports missing cells, terms that are no longer estimable, changes from a
+planned table and factors that vary inside a declared unit. Each issue names its impact
+and the action needed to resolve it.
+### 6. Review the process before confirming a result
+Use an explicit execution-order column for process diagnostics. The audit keeps the
+measurement and compares any justified exclusion through a separate sensitivity table:
+```python
+fit = doe.fit(observed, "strength", "temperature + pressure + temperature:pressure")
+fit_audit = doe.audit_fit(fit, run="run", order="run")
+print(fit_audit.diagnostics[
+    ["row_id", "run", "order", "residual", "cooks_distance", "influential"]
+].head().round(6).to_string(index=False))
+print(doe.sensitivity_analysis(fit, excluded=[observed.index[-1]]).head().round(6).to_string(index=False))
+print(doe.compare_models_by_unit(
+    observed,
+    "strength",
+    {"main effects": "temperature + pressure", "interaction": "temperature + pressure + temperature:pressure"},
+    unit="part",
+).round(6).to_string(index=False))
+```
+```text
+ row_id  run  order  residual  cooks_distance  influential
+      0    1      1  0.000000        0.000000        False
+      1    2      2  0.000000        0.000000        False
+      2    3      3  1.000000        0.187500        False
+      3    4      4 -1.000000        0.187500        False
+      4    5      5 -1.000000        0.187500        False
+
+                term  full_estimate  sensitivity_estimate    change  excluded_rows
+           Intercept     -82.000000            -84.500000 -2.500000              1
+         temperature       0.800000              0.816667  0.016667              1
+            pressure       9.200000              9.450000  0.250000              1
+ temperature:pressure      -0.053333             -0.055000 -0.001667              1
+
+       model                                         formula  units  observations      press     rmse
+main effects                          temperature + pressure     12            12 355.555556 5.443311
+ interaction  temperature + pressure + temperature:pressure     12            12  18.000000 1.224745
+```
+With `pip install "doe4all[plots]"`, the complete residual view includes fitted values,
+the normal plot, execution order, blocks, lag and influence by run:
+```python
+from doe4all import plots
+figure = plots.residual_diagnostics_plot(fit_audit, order="order")
+print("axes:", len(figure.axes))
+```
+```text
+axes: 6
+```
 The development branch also adds restricted-design helpers for mixed-level subsets,
 blocked factorials and response surfaces, constrained mixture regions, supersaturated
 screening and scaling samples from the unit hypercube.
@@ -310,6 +429,8 @@ the main API remains focused on technical work.
 | `doe4all.planning` | Study cards, factor metadata, admissible candidates, design proposals and comparisons, alias reports, nested and partially crossed designs, batches, CSV and JSON export |
 | `doe4all.design` | Factorial, fractional factorial, screening, blocked, split-plot, response-surface, mixture, space-filling and optimal designs |
 | `doe4all.inference` | Imported-experiment analysis, estimability, planned comparisons, practical effects and diagnostics |
+| `doe4all.audit` | Design recognition, plan reconciliation, experimental-unit audits, process diagnostics, sensitivity and validation by independent unit |
+| `doe4all.interpretation` | Rule-based decisions, traceable natural-language conclusions, mean and prediction intervals, and next actions |
 | `doe4all.analysis` | ANOVA, effects, linear models, confidence and prediction intervals, diagnostics, curvature and lack-of-fit checks, response surfaces and desirability |
 | `doe4all.posthoc` | Pairwise comparisons and p-value adjustment |
 | `doe4all.nonparametric` | Kruskal-Wallis, Friedman, Welch ANOVA and permutation ANOVA |
@@ -323,7 +444,7 @@ the main API remains focused on technical work.
 | `doe4all.selection` | Hierarchical AIC, BIC and stepwise model selection |
 | `doe4all.optimal` and `doe4all.augment` | D-, A-, I- and G-optimal designs, fold-over and design augmentation |
 | `doe4all.robust`, `doe4all.mixture` and `doe4all.msa` | Taguchi methods, mixture optimization, gauge R&R and capability |
-| `doe4all.plots` | Effect, main-effect, interaction, residual, contour, balance and design-space plots |
+| `doe4all.plots` | Effect, main-effect, interaction, complete residual, influence, execution-order, contour, balance and design-space plots |
 
 </details>
 
@@ -345,10 +466,11 @@ and in this README, so the examples stay in sync with the code.
 ## Scope and limitations
 
 - The project is alpha software. Public APIs may change before `1.0.0`.
-- The `0.4.0` inference layer reports model and design limitations, but it cannot repair
-  missing cells, confounding or an invalid randomization procedure.
-- The `0.4.1` restricted-design extensions are experimental; validate their statistical
-  properties and process feasibility before using them for costly runs.
+- The `0.5.0` diagnosis layer reports design alternatives, experimental-unit limitations,
+  non-estimable comparisons, process diagnostics and practical next actions. It does
+  not infer randomization from row order or repair a missing experimental-unit ID.
+- Restricted-design helpers remain experimental; validate their statistical properties
+  and process feasibility before using them for costly runs.
 - Power calculations for dependent observations and complex sequential designs are
   not automatic. Use the validated methods in `doe4all.power` and
   `doe4all.simulation`, or plan those extensions separately.

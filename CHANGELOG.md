@@ -5,6 +5,25 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
+### Added
+
+- Added automatic design recognition from study cards and executed data, including
+  alternatives for ambiguous replication and detection of blocks and center points.
+- Added structured experiment audits for missing cells, pseudoreplication, unit crossings,
+  non-estimable terms, plan changes and independent-replicate identification.
+- Added process and model audits with execution order, blocks, lag, residual influence,
+  reproducible process simulations, sensitivity analysis and validation by independent unit.
+- Added traceable natural-language interpretation with practical-effect decisions,
+  confirm/expand/review actions and separate mean and new-unit prediction intervals.
+- Added complete residual, execution-order and influence plots.
+
+### Documentation
+
+- Updated the README with runnable 0.5.0 diagnosis, audit, interpretation and validation
+  examples and their outputs.
+
 ## [0.4.2] - 2026-12-31
 
 ### Added
@@ -123,7 +142,8 @@ minor releases may include API changes before `1.0.0`.
 - Added personal experiment helpers and the associated quickstart notebook.
 - Expanded the technical design, analysis and model APIs.
 
-[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.5.0
 [0.4.2]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.2
 [0.4.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.1
 [0.4.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.0
