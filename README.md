@@ -35,7 +35,7 @@ pip install "doe4all[plots]"   # adds matplotlib plots
 Python 3.10 or later is supported. The project is currently **alpha software**: the API
 may change before `1.0.0`, and compatibility changes are recorded in the
 [change log](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md).
-The current stable PyPI release is `0.5.0`. The examples below use the conventional alias `import doe4all as doe`.
+The current release is `0.6.0`. The examples below use the conventional alias `import doe4all as doe`.
 
 
 
@@ -171,6 +171,39 @@ time would have missed this.
 
 The [design guide](https://jestebanmejiav.github.io/doe4all/design/) and the
 [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) explain each step.
+
+## Report the same calculation
+
+The report layer reuses one audit, model, ANOVA table and interpretation across
+Markdown, interactive HTML, static PDF and Excel. The optional exporters are called
+only when you request them.
+
+```python
+case = doe.case_study("process")
+report = doe.build_report(
+    case.data,
+    case.response,
+    case.factors,
+    title="Molding process: 12 runs",
+    measurement_unit="MPa",
+    units=case.units,
+    unit="part",
+    run="run",
+    order="run",
+)
+report.to_markdown("report.md")
+report.to_html("report.html")
+report.to_pdf("report.pdf")
+try:
+    report.to_excel("report.xlsx")
+except ImportError:
+    print("Install openpyxl or xlsxwriter for Excel export")
+```
+
+The report keeps mean confidence intervals separate from prediction intervals for a
+new piece. Its plots include effects, interactions, residuals, influence, confounding
+and response surfaces. Surface plots retain units, fixed settings and the studied
+region in their context. See the [reports and data guide](reports.md).
 
 ## Imported experiment analysis
 
@@ -444,16 +477,17 @@ the main API remains focused on technical work.
 | `doe4all.selection` | Hierarchical AIC, BIC and stepwise model selection |
 | `doe4all.optimal` and `doe4all.augment` | D-, A-, I- and G-optimal designs, fold-over and design augmentation |
 | `doe4all.robust`, `doe4all.mixture` and `doe4all.msa` | Taguchi methods, mixture optimization, gauge R&R and capability |
-| `doe4all.plots` | Effect, main-effect, interaction, complete residual, influence, execution-order, contour, balance and design-space plots |
+| `doe4all.plots` | Effect, main-effect, interaction, confounding, complete residual, influence, execution-order, contour, response-surface, balance and design-space plots |
 
 </details>
 
 ## Case studies
 
-Twelve notebooks work through realistic problems with narrative, code, stored output
+Thirteen notebooks work through realistic problems with narrative, code, stored output
 and plots: process optimization, robust design, field trials, mixtures, measurement
 systems, A/B testing, observational studies, counts and times, multicenter trials,
-sequential experimentation, strength training and a personal quickstart.
+sequential experimentation, strength training, a personal quickstart and a complete
+12-run reporting workflow in Markdown, HTML, PDF and Excel.
 
 Browse the [case-study index](https://jestebanmejiav.github.io/doe4all/notebooks/).
 
@@ -466,7 +500,9 @@ and in this README, so the examples stay in sync with the code.
 ## Scope and limitations
 
 - The project is alpha software. Public APIs may change before `1.0.0`.
-- The `0.5.0` diagnosis layer reports design alternatives, experimental-unit limitations,
+- The `0.6.0` reporting layer reuses one calculation across Markdown, interactive HTML,
+  static PDF and Excel, and includes documented reproducible data cases. The audit and
+  interpretation layer reports design alternatives, experimental-unit limitations,
   non-estimable comparisons, process diagnostics and practical next actions. It does
   not infer randomization from row order or repair a missing experimental-unit ID.
 - Restricted-design helpers remain experimental; validate their statistical properties

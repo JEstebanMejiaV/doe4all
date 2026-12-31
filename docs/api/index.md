@@ -16,6 +16,8 @@ explained in the [Everyday experiments guide](../personal.md).
 | [Observational](observational.md) | `doe4all.observational` |
 | [Quality](quality.md) | `doe4all.robust`, `doe4all.mixture`, `doe4all.msa` |
 | [Plots](plots.md) | `doe4all.plots` |
+| [Reports](report.md) | `doe4all.report` |
+| [Data cases](../reports.md#reproducible-cases) | `doe4all.data` |
 
 ## Printing results
 

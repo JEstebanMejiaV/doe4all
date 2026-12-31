@@ -42,6 +42,7 @@ nav:
       - Observational studies: observational.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md
+      - Reports and data: reports.md
   - Case studies:
       - notebooks/index.md
       - 1. Process optimization: notebooks/01-process-optimization.ipynb
@@ -56,6 +57,7 @@ nav:
       - 10. Sequential experimentation: notebooks/10-sequential-experimentation.ipynb
       - 11. Strength training: notebooks/11-strength-training.ipynb
       - 12. Personal quickstart: notebooks/12-personal-quickstart.ipynb
+      - 13. Reporting a twelve-run experiment: notebooks/13-reporting-12-runs.ipynb
   - API reference:
       - api/index.md
       - Design: api/design.md
@@ -68,4 +70,5 @@ nav:
       - Observational: api/observational.md
       - Quality: api/quality.md
       - Plots: api/plots.md
+      - Reports: api/report.md
   - Development: development.md
