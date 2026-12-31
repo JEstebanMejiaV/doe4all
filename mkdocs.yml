@@ -44,6 +44,7 @@ nav:
       - Power for designed experiments: design_power.md
       - Adaptive power simulation: adaptive.md
       - Measurement system optimization: measurement.md
+      - Investment risk and information value: returns.md
       - Observational studies: observational.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md
