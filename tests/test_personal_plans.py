@@ -213,16 +213,16 @@ def test_before_after_one_row_per_subject(subjects):
 
 
 def test_before_after_plan_fields():
-    plan = plan_before_after(["Ana", "Ben", "Cleo"], question="Did it work?")
+    plan = plan_before_after(["Juanito", "Peranito", "Sultanita"], question="Did it work?")
     assert plan.kind == "before_after"
     assert plan.question == "Did it work?"
-    assert plan.choices == {"subject": ("Ana", "Ben", "Cleo")}
+    assert plan.choices == {"subject": ("Juanito", "Peranito", "Sultanita")}
     assert plan.run_sheet["before"].dtype == float
     assert plan.run_sheet["after"].dtype == float
 
 
 @pytest.mark.parametrize(
-    "subjects", [[], ["Ana"], ["Ana", "Ben"], ["Ana", "Ana", "Ben"]]
+    "subjects", [[], ["Juanito"], ["Juanito", "Peranito"], ["Juanito", "Juanito", "Peranito"]]
 )
 def test_before_after_needs_three_subjects(subjects):
     with pytest.raises(ValueError, match="at least three subjects"):
@@ -231,15 +231,15 @@ def test_before_after_needs_three_subjects(subjects):
 
 def test_before_after_duplicate_subjects():
     with pytest.raises(ValueError, match="only once"):
-        plan_before_after(["Ana", "Ana", "Ben", "Cleo"])
+        plan_before_after(["Juanito", "Juanito", "Peranito", "Sultanita"])
 
 
 @pytest.mark.parametrize(
     "kwargs, match",
     [
-        ({"subjects": "Ana"}, "list of names"),
-        ({"subjects": ["Ana", "Ben", 3]}, "name in quotes"),
-        ({"subjects": ["Ana", "Ben", "Cleo"], "question": 5}, "text in quotes"),
+        ({"subjects": "Juanito"}, "list of names"),
+        ({"subjects": ["Juanito", "Peranito", 3]}, "name in quotes"),
+        ({"subjects": ["Juanito", "Peranito", "Sultanita"], "question": 5}, "text in quotes"),
     ],
 )
 def test_before_after_wrong_types(kwargs, match):
@@ -380,10 +380,10 @@ def test_record_wrong_type(results):
 
 
 def test_record_before_after():
-    plan = plan_before_after(["Ana", "Ben", "Cleo"])
+    plan = plan_before_after(["Juanito", "Peranito", "Sultanita"])
     with pytest.raises(TypeError, match="give both lists"):
         plan.record([1, 2, 3])
-    with pytest.raises(ValueError, match="The 'before' value for Ben has no value"):
+    with pytest.raises(ValueError, match="The 'before' value for Peranito has no value"):
         plan.record([1, None, 3], [1, 2, 3])
     with pytest.raises(ValueError, match="Expected 3 'after' values"):
         plan.record([1, 2, 3], [1, 2])
@@ -416,7 +416,7 @@ def test_instructions_contents():
     assert (
         "set every setting to the choice written in its column" in combos.instructions()
     )
-    before_after = plan_before_after(["Ana", "Ben", "Cleo"])
+    before_after = plan_before_after(["Juanito", "Peranito", "Sultanita"])
     steps = before_after.instructions()
     assert "'before' column" in steps and "'after' column" in steps
 
