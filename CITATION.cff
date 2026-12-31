@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use doe4all in your research, please cite it using this file."
 title: "doe4all"
-version: "0.7.0"
+version: "0.7.1"
 type: software
 authors:
   - family-names: "Mejía Velásquez"
