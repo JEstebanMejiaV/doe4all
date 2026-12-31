@@ -43,7 +43,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import doe4all as d
+import doe4all as doe
 
 plt.rcParams.update(
     {"figure.figsize": (7, 4), "figure.dpi": 100, "axes.grid": False}
@@ -77,9 +77,9 @@ print("share left to distribute:", round(1 - sum(lower.values()), 2))
 # %%
 pseudo = pd.concat(
     [
-        d.simplex_lattice(3, 2),
-        d.simplex_centroid(3).tail(1),
-        d.simplex_centroid(3).tail(1),
+        doe.simplex_lattice(3, 2),
+        doe.simplex_centroid(3).tail(1),
+        doe.simplex_centroid(3).tail(1),
         pd.DataFrame(
             [[2 / 3, 1 / 6, 1 / 6], [1 / 6, 2 / 3, 1 / 6], [1 / 6, 1 / 6, 2 / 3]],
             columns=["x1", "x2", "x3"],
@@ -88,7 +88,7 @@ pseudo = pd.concat(
     ignore_index=True,
 )
 pseudo.columns = components
-blends = d.from_pseudo(pseudo, lower)  # real proportions
+blends = doe.from_pseudo(pseudo, lower)  # real proportions
 print("every blend adds to 1:", blends.sum(axis=1).round(6).unique())
 blends.round(3)
 
@@ -107,7 +107,7 @@ def tern_xy(p):
 def draw_triangle(ax):
     corners = np.array([[0, 0], [1, 0], [0.5, np.sqrt(3) / 2], [0, 0]])
     ax.plot(corners[:, 0], corners[:, 1], "k-", lw=1.2)
-    vertex = d.from_pseudo(pd.DataFrame(np.eye(3), columns=components), lower)
+    vertex = doe.from_pseudo(pd.DataFrame(np.eye(3), columns=components), lower)
     labels = [
         f"oil\n{vertex.loc[0, 'oil']:.0%} oil\n{vertex.loc[0, 'emulsifier']:.0%} emul.\n{vertex.loc[0, 'water']:.0%} water",
         f"emulsifier\n{vertex.loc[1, 'oil']:.0%} oil\n{vertex.loc[1, 'emulsifier']:.0%} emul.\n{vertex.loc[1, 'water']:.0%} water",
@@ -161,8 +161,8 @@ blends.round(2)
 # separate contributions predict.
 
 # %%
-visc = d.mixture_fit(blends, "viscosity", components, model="quadratic")
-stab = d.mixture_fit(blends, "stability", components, model="quadratic")
+visc = doe.mixture_fit(blends, "viscosity", components, model="quadratic")
+stab = doe.mixture_fit(blends, "stability", components, model="quadratic")
 print(visc.summary())
 
 # %% [markdown]
@@ -179,7 +179,7 @@ print(visc.summary())
 # additive (linear) model.
 
 # %%
-visc_linear = d.mixture_fit(blends, "viscosity", components, model="linear")
+visc_linear = doe.mixture_fit(blends, "viscosity", components, model="linear")
 print("adjusted R², linear   :", round(visc_linear.adj_r_squared, 4))
 print("adjusted R², quadratic:", round(visc.adj_r_squared, 4))
 
@@ -206,11 +206,11 @@ fig.tight_layout()
 # ## Maps of the feasible region
 
 # %%
-grid_pseudo = d.simplex_lattice(3, 40)  # 861 candidate blends covering the triangle
+grid_pseudo = doe.simplex_lattice(3, 40)  # 861 candidate blends covering the triangle
 grid_pseudo.columns = components
-grid = d.from_pseudo(grid_pseudo, lower)
-grid["viscosity"] = d.predict_mixture(visc, grid)
-grid["stability"] = d.predict_mixture(stab, grid)
+grid = doe.from_pseudo(grid_pseudo, lower)
+grid["viscosity"] = doe.predict_mixture(visc, grid)
+grid["stability"] = doe.predict_mixture(stab, grid)
 gx, gy = tern_xy(grid_pseudo)
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 5.6))
@@ -251,7 +251,7 @@ ax.scatter(gx[~inside], gy[~inside], s=6, c="0.85", label="outside window")
 sc = ax.scatter(gx[inside], gy[inside], s=10, c=grid.loc[inside, "stability"], cmap="plasma",
                 label="viscosity in window")
 fig.colorbar(sc, ax=ax, shrink=0.7, label="stability")
-top_p = pd.DataFrame([d.to_pseudo(pd.DataFrame([top[components]]), lower).iloc[0]])
+top_p = pd.DataFrame([doe.to_pseudo(pd.DataFrame([top[components]]), lower).iloc[0]])
 ax.scatter(*tern_xy(top_p), marker="*", s=350, c="red", edgecolor="k", zorder=4, label="best blend")
 draw_triangle(ax)
 ax.legend(loc="upper right", fontsize=8)
@@ -268,7 +268,7 @@ fig.tight_layout()
 
 # %%
 upper = {"oil": 0.33, "emulsifier": 0.10, "water": 0.78}
-d.mixture_optimum(stab, maximize=True, lower=lower, upper=upper).round(3)
+doe.mixture_optimum(stab, maximize=True, lower=lower, upper=upper).round(3)
 
 # %% [markdown]
 # That blend (minimum emulsifier and the most water the bounds allow) maximizes stability

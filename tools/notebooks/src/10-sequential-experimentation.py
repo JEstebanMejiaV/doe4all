@@ -46,7 +46,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import doe4all as d
+import doe4all as doe
 from doe4all import plots
 from doe4all.analysis import rsm_formula
 
@@ -88,16 +88,16 @@ def etch(coded, day=0.0, noise=6.0):
 
 # %%
 generators = "a b c d=ab e=ac f=bc g=abc"
-print("resolution:", d.resolution(generators))
+print("resolution:", doe.resolution(generators))
 
-stage1 = d.fractional_factorial(generators)
+stage1 = doe.fractional_factorial(generators)
 stage1.columns = factors
 stage1["etch"] = etch(stage1)
 stage1
 
 # %%
-effects = d.factorial_effects(stage1[factors], stage1["etch"], max_order=1)
-lenth = d.lenth(effects["effect"])
+effects = doe.factorial_effects(stage1[factors], stage1["etch"], max_order=1)
+lenth = doe.lenth(effects["effect"])
 print(lenth.summary())
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4))
@@ -114,7 +114,7 @@ fig.tight_layout()
 # confounded:
 
 # %%
-aliases = d.alias_structure(generators, max_order=1)
+aliases = doe.alias_structure(generators, max_order=1)
 print("temp (d) is confounded with:", aliases["d"][:3], "...")
 same = bool((stage1["temp"] == stage1["power"] * stage1["pressure"]).all())
 print("the temp column equals power x pressure:", same)
@@ -133,11 +133,11 @@ print("the temp column equals power x pressure:", same)
 # runs happen on another day, and tools drift, so we include a `day` term in the analysis.
 
 # %%
-both = d.foldover(stage1[factors])  # 16 runs; 'block' is 1 (original) or 2 (fold-over)
+both = doe.foldover(stage1[factors])  # 16 runs; 'block' is 1 (original) or 2 (fold-over)
 both["day"] = both["block"].map({1: -1.0, 2: 1.0})
 both["etch"] = etch(both, day=np.where(both["block"] == 2, 8.0, 0.0))
 
-main = d.fit(both, "etch", " + ".join(factors) + " + day")
+main = doe.fit(both, "etch", " + ".join(factors) + " + day")
 main.coefficients[["estimate", "p_value"]].round(3)
 
 # %%
@@ -169,7 +169,7 @@ fig.tight_layout()
 # noise), so we use partial F tests at the 5 % level, which are steadier on small designs.
 
 # %%
-chosen = d.select_model(
+chosen = doe.select_model(
     both, "etch", factors + ["day"], max_order=2, direction="forward", criterion="pvalue"
 )
 print(chosen.summary())
@@ -191,17 +191,17 @@ print(chosen.summary())
 
 # %%
 quad = rsm_formula(["power", "pressure"])
-square = d.full_factorial({"power": [-1.0, 1.0], "pressure": [-1.0, 1.0]})
+square = doe.full_factorial({"power": [-1.0, 1.0], "pressure": [-1.0, 1.0]})
 
-ccd = d.add_axial_points(square, center=3)  # option A
-grid = d.full_factorial(
+ccd = doe.add_axial_points(square, center=3)  # option A
+grid = doe.full_factorial(
     {"power": np.linspace(-1.4, 1.4, 7), "pressure": np.linspace(-1.4, 1.4, 7)}
 )
-cheaper = d.augment_d_optimal(square, grid, quad, n_add=5)  # option B
+cheaper = doe.augment_d_optimal(square, grid, quad, n_add=5)  # option B
 
 rows = []
 for name, design in {"central composite": ccd, "optimal augmentation": cheaper}.items():
-    crit = d.design_criteria(design, quad, seed=1)
+    crit = doe.design_criteria(design, quad, seed=1)
     rows.append({"design": name, "runs": len(design), "D-efficiency": crit["d_efficiency"],
                  "G-efficiency": crit["g_efficiency"]})
 pd.DataFrame(rows).set_index("design")
@@ -219,8 +219,8 @@ for ax, (name, design) in zip(axes[:2], {"A: central composite (11 runs)": ccd,
     ax.set_aspect("equal")
     ax.legend(loc="lower right", fontsize=8)
 curves = {
-    "central composite": d.fds_curve(ccd, quad, seed=1),
-    "optimal augmentation": d.fds_curve(cheaper, quad, seed=1),
+    "central composite": doe.fds_curve(ccd, quad, seed=1),
+    "optimal augmentation": doe.fds_curve(cheaper, quad, seed=1),
 }
 plots.fds_plot(curves, ax=axes[2])
 axes[2].set_title("Prediction variance across the region")
@@ -249,14 +249,14 @@ fig.tight_layout()
 # Randomize and run:
 
 # %%
-ccd = d.randomize(ccd, seed=5)
+ccd = doe.randomize(ccd, seed=5)
 ccd["etch"] = etch(ccd.assign(gas_flow=0.0, time=0.0))
-surface = d.rsm_fit(ccd, "etch", ["power", "pressure"])
+surface = doe.rsm_fit(ccd, "etch", ["power", "pressure"])
 print(surface.summary())
 
 # %%
 print("Lack of fit:")
-display(d.lack_of_fit(surface.fit))
+display(doe.lack_of_fit(surface.fit))
 
 # %% [markdown]
 # The lack-of-fit test (p about 0.3) shows no evidence that the quadratic model misses
@@ -268,10 +268,10 @@ display(d.lack_of_fit(surface.fit))
 # look at what the surface says about its stationary point.
 
 # %%
-fit = d.fit(ccd, "etch", quad)
-best = d.desirability(
+fit = doe.fit(ccd, "etch", quad)
+best = doe.desirability(
     {"etch": fit},
-    {"etch": d.Target("max", low=350, high=520)},
+    {"etch": doe.Target("max", low=350, high=520)},
     {"power": (-1.41, 1.41), "pressure": (-1.41, 1.41)},
 )
 print(best.round(2).to_string())
@@ -294,7 +294,7 @@ fig.tight_layout()
 # away) lies far outside the tested region and must not be trusted, and the best setting
 # inside the region (low pressure, moderate power) sits on the edge of the dashed square.
 # The optimum is **not yet bracketed**. The next stage is to move the design in that
-# direction (see `d.steepest_path`) rather than to trust an extrapolation. Each stage
+# direction (see `doe.steepest_path`) rather than to trust an extrapolation. Each stage
 # used the last one's information, and none of the runs was wasted.
 #
 # ## Pitfalls to avoid
@@ -325,5 +325,5 @@ fig.tight_layout()
 # 1. Replace `criterion="pvalue"` by `"bic"` in `select_model` and count the terms chosen.
 # 2. Make temperature a real factor (add `+ 20 * t` to the rate) and see how the stage 1
 #    and stage 2 comparison changes.
-# 3. Use `d.steepest_path(fit_first_order, steps=5)` on a first-order fit to propose the
+# 3. Use `doe.steepest_path(fit_first_order, steps=5)` on a first-order fit to propose the
 #    next experimental region.

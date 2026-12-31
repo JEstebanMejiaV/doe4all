@@ -7,10 +7,10 @@ The examples use a balanced two-factor experiment with four runs per combination
 ```python
 import numpy as np
 import pandas as pd
-import doe4all as d
+import doe4all as doe
 
 rng = np.random.default_rng(3)
-data = d.full_factorial({"temp": ["low", "high"], "catalyst": ["a", "b", "c"]}, replicates=4)
+data = doe.full_factorial({"temp": ["low", "high"], "catalyst": ["a", "b", "c"]}, replicates=4)
 shift = {"low": 0.0, "high": 2.0}
 data["yield_"] = (
     50
@@ -19,9 +19,9 @@ data["yield_"] = (
     + rng.normal(size=len(data))
 )
 
-table = d.anova(data, "yield_", ["temp", "catalyst"])
-print(d.summary(table))
-print(d.effect_sizes(table))
+table = doe.anova(data, "yield_", ["temp", "catalyst"])
+print(doe.summary(table))
+print(doe.effect_sizes(table))
 ```
 
 With unbalanced data the order of terms matters for the default Type I sums of
@@ -29,7 +29,7 @@ squares. Use Type II or III:
 
 ```python
 unbalanced = data.iloc[:-5]
-print(d.anova(unbalanced, "yield_", ["temp", "catalyst"], typ=3))
+print(doe.anova(unbalanced, "yield_", ["temp", "catalyst"], typ=3))
 ```
 
 ### When a test is unavailable
@@ -51,10 +51,10 @@ oven = pd.DataFrame({
     "dose": [0, 0, 1, 1] * 2,
     "y": [9, 11, 11, 13, 19, 21, 21, 23],
 })
-split = d.anova(oven, "y", ["setting", "dose"], whole_plot="plot")
+split = doe.anova(oven, "y", ["setting", "dose"], whole_plot="plot")
 assert split.loc["Whole-plot error", "df"] == 0
 assert split.loc["setting", ["F", "p_value"]].isna().all()
-print(d.effect_sizes(split))
+print(doe.effect_sizes(split))
 ```
 
 Eta squared describes the share of total variation. Partial eta squared
@@ -79,12 +79,12 @@ correlated estimates with different precision. Check these assumptions
 before using the screen.
 
 ```python
-design = d.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1], "D": [-1, 1]})
+design = doe.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1], "D": [-1, 1]})
 y = 20 + 6 * design["A"] + 3 * design["B"] + 2 * design["A"] * design["B"]
 y = y + rng.normal(scale=0.4, size=len(design))
-effects = d.factorial_effects(design, y)
+effects = doe.factorial_effects(design, y)
 print(effects.head())
-print(d.lenth(effects["effect"]).summary())
+print(doe.lenth(effects["effect"]).summary())
 ```
 
 In the fraction below, `a:b` and `c:d` give identical signs on every run.
@@ -94,13 +94,13 @@ Lenth's pseudo standard error is zero. In that case `lenth` warns, leaves
 both margins undefined and flags no effects.
 
 ```python
-fraction = d.fractional_factorial("a b c d=abc")
+fraction = doe.fractional_factorial("a b c d=abc")
 response = 3 * fraction["a"] * fraction["b"]
-signals = d.factorial_effects(fraction, response)
+signals = doe.factorial_effects(fraction, response)
 assert signals.loc["a:b = c:d", "effect"] == 6
 extra = fraction.assign(d=-fraction["d"])
 combined = pd.concat([fraction, extra], ignore_index=True)
-print(d.factorial_effects(combined, 3 * combined["a"] * combined["b"]))
+print(doe.factorial_effects(combined, 3 * combined["a"] * combined["b"]))
 ```
 
 The eight extra runs reverse only `d`, breaking the alias. Reversing all
@@ -115,10 +115,10 @@ those levels use the same columns for main effects and interactions.
 
 ```python
 groups = pd.DataFrame({"group": ["A", "A", "B", "B"], "y": [1, 3, 8, 10]})
-model = d.fit(groups, "y", "group")
+model = doe.fit(groups, "y", "group")
 only_b = pd.DataFrame({"group": ["B"]})
-assert np.isclose(d.predict(model, only_b)[0], 9)
-print(d.predict_interval(model, only_b, kind="confidence"))
+assert np.isclose(doe.predict(model, only_b)[0], 9)
+print(doe.predict_interval(model, only_b, kind="confidence"))
 ```
 
 Unknown or missing levels raise `ValueError`. The same rule applies to
@@ -127,22 +127,22 @@ For results saved before 0.2.1, linear models can recover the coding from
 their stored data. Refit categorical GLMs on the original data before predicting.
 
 ```python
-fit = d.fit(data.assign(t=data["temp"].map({"low": -1, "high": 1})), "yield_", "t")
+fit = doe.fit(data.assign(t=data["temp"].map({"low": -1, "high": 1})), "yield_", "t")
 print(fit.summary())
-print(d.conf_int(fit, level=0.9))
+print(doe.conf_int(fit, level=0.9))
 new = pd.DataFrame({"t": [-1, 1]})
-print(d.predict_interval(fit, new, kind="prediction"))
-print(d.diagnostics(fit).head())
-print(d.check_assumptions(fit, groups=data["catalyst"]))
+print(doe.predict_interval(fit, new, kind="prediction"))
+print(doe.diagnostics(fit).head())
+print(doe.check_assumptions(fit, groups=data["catalyst"]))
 ```
 
 ## Comparing levels
 
 ```python
-print(d.tukey(data, "yield_", "catalyst"))
-print(d.games_howell(data, "yield_", "catalyst"))          # unequal variances
-print(d.pairwise_tests(data, "yield_", "catalyst", method="holm"))
-print(d.adjust_pvalues([0.01, 0.04, 0.03, 0.005], method="holm"))
+print(doe.tukey(data, "yield_", "catalyst"))
+print(doe.games_howell(data, "yield_", "catalyst"))          # unequal variances
+print(doe.pairwise_tests(data, "yield_", "catalyst", method="holm"))
+print(doe.adjust_pvalues([0.01, 0.04, 0.03, 0.005], method="holm"))
 ```
 
 ## When the usual assumptions fail
@@ -151,11 +151,11 @@ print(d.adjust_pvalues([0.01, 0.04, 0.03, 0.005], method="holm"))
 skewed = pd.DataFrame({"g": np.repeat(["a", "b", "c"], 20)})
 skewed["y"] = np.exp(rng.normal(size=60) + skewed["g"].map({"a": 0.0, "b": 0.3, "c": 0.8}))
 
-lam = d.box_cox(skewed["y"])
+lam = doe.box_cox(skewed["y"])
 print(lam.summary())
-print(d.welch_anova(skewed, "y", "g"))
-print(d.kruskal(skewed, "y", "g"))
-print(d.permutation_anova(skewed, "y", "g", n_perm=999, seed=1))
+print(doe.welch_anova(skewed, "y", "g"))
+print(doe.kruskal(skewed, "y", "g"))
+print(doe.permutation_anova(skewed, "y", "g", n_perm=999, seed=1))
 ```
 
 ### Counts, proportions and positive responses
@@ -163,9 +163,9 @@ print(d.permutation_anova(skewed, "y", "g", n_perm=999, seed=1))
 ```python
 counts = pd.DataFrame({"x": rng.normal(size=100)})
 counts["defects"] = rng.poisson(np.exp(0.5 + 0.4 * counts["x"])).astype(float)
-model = d.glm(counts, "defects", "x", family="poisson")
+model = doe.glm(counts, "defects", "x", family="poisson")
 print(model.summary())
-print(d.predict_glm(model, pd.DataFrame({"x": [-1.0, 0.0, 1.0]})))
+print(doe.predict_glm(model, pd.DataFrame({"x": [-1.0, 0.0, 1.0]})))
 ```
 
 ### Covariates and random effects
@@ -173,19 +173,19 @@ print(d.predict_glm(model, pd.DataFrame({"x": [-1.0, 0.0, 1.0]})))
 ```python
 ancova_data = pd.DataFrame({"g": np.repeat(["a", "b", "c"], 15), "x": rng.normal(size=45)})
 ancova_data["y"] = 2 * ancova_data["x"] + ancova_data["g"].map({"a": 0, "b": 1, "c": 2}) + rng.normal(size=45)
-print(d.ancova(ancova_data, "y", ["g"], ["x"]))
-print(d.homogeneity_of_slopes(ancova_data, "y", "g", "x"))
-print(d.adjusted_means(ancova_data, "y", "g", "x"))
+print(doe.ancova(ancova_data, "y", ["g"], ["x"]))
+print(doe.homogeneity_of_slopes(ancova_data, "y", "g", "x"))
+print(doe.adjusted_means(ancova_data, "y", "g", "x"))
 
 batches = pd.DataFrame({"batch": np.repeat(range(8), 6), "x": rng.normal(size=48)})
 batches["y"] = batches["x"] + np.repeat(rng.normal(scale=2.0, size=8), 6) + rng.normal(size=48)
-print(d.mixed_model(batches, "y", "x", ["batch"]).summary())
+print(doe.mixed_model(batches, "y", "x", ["batch"]).summary())
 ```
 
 ## Choosing terms in a factorial
 
 ```python
-chosen = d.select_model(
+chosen = doe.select_model(
     design.assign(y=y), "y", ["A", "B", "C", "D"], direction="both", criterion="bic"
 )
 print(chosen.summary())
@@ -194,14 +194,14 @@ print(chosen.summary())
 ## Response surfaces
 
 ```python
-ccd = d.central_composite(2, center=5)
+ccd = doe.central_composite(2, center=5)
 ccd["y"] = (
     80 + 4 * ccd["x1"] + 2 * ccd["x2"] - 3 * ccd["x1"] ** 2 - 2 * ccd["x2"] ** 2
     + rng.normal(scale=0.2, size=len(ccd))
 )
-surface = d.rsm_fit(ccd, "y", ["x1", "x2"])
+surface = doe.rsm_fit(ccd, "y", ["x1", "x2"])
 print(surface.summary())
 
-first_order = d.fit(d.full_factorial({"x1": [-1.0, 1.0], "x2": [-1.0, 1.0]}).assign(y=[1, 3, 4, 7.0]), "y", "x1 + x2")
-print(d.steepest_path(first_order, steps=4, step_size=0.5))
+first_order = doe.fit(doe.full_factorial({"x1": [-1.0, 1.0], "x2": [-1.0, 1.0]}).assign(y=[1, 3, 4, 7.0]), "y", "x1 + x2")
+print(doe.steepest_path(first_order, steps=4, step_size=0.5))
 ```

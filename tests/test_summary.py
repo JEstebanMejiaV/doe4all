@@ -4,38 +4,40 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-import doe4all as d
+import doe4all as doe
 from doe4all._format import format_table, key_values, section
 
 
 def _results():
     rng = np.random.default_rng(0)
     out = {}
-    ccd = d.central_composite(2, center=4)
+    ccd = doe.central_composite(2, center=4)
     ccd["y"] = (
         5 + ccd["x1"] - 2 * ccd["x2"] - ccd["x1"] ** 2 - ccd["x2"] ** 2
         + rng.normal(scale=0.1, size=len(ccd))
     )  # fmt: skip
-    out["fit"] = d.fit(ccd, "y", "x1 + x2")
-    out["rsm"] = d.rsm_fit(ccd, "y", ["x1", "x2"])
-    out["lenth"] = d.lenth(pd.Series(np.r_[8.0, rng.normal(scale=0.3, size=10)]))
+    out["fit"] = doe.fit(ccd, "y", "x1 + x2")
+    out["rsm"] = doe.rsm_fit(ccd, "y", ["x1", "x2"])
+    out["lenth"] = doe.lenth(pd.Series(np.r_[8.0, rng.normal(scale=0.3, size=10)]))
     pois = pd.DataFrame({"x": rng.normal(size=60)})
     pois["y"] = rng.poisson(np.exp(0.4 * pois["x"])).astype(float)
-    out["glm"] = d.glm(pois, "y", "x", family="poisson")
+    out["glm"] = doe.glm(pois, "y", "x", family="poisson")
     grp = pd.DataFrame({"g": np.repeat(range(6), 5), "x": rng.normal(size=30)})
     grp["y"] = grp["x"] + np.repeat(rng.normal(size=6), 5) + rng.normal(size=30)
-    out["mixed"] = d.mixed_model(grp, "y", "x", ["g"])
-    mix = d.simplex_lattice(3, 2)
+    out["mixed"] = doe.mixed_model(grp, "y", "x", ["g"])
+    mix = doe.simplex_lattice(3, 2)
     mix["y"] = np.arange(len(mix), dtype=float) ** 1.5
-    out["mixture"] = d.mixture_fit(mix, "y", ["x1", "x2", "x3"], "linear")
-    fac = d.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1]}, replicates=2)
+    out["mixture"] = doe.mixture_fit(mix, "y", ["x1", "x2", "x3"], "linear")
+    fac = doe.full_factorial({"A": [-1, 1], "B": [-1, 1], "C": [-1, 1]}, replicates=2)
     fac["y"] = 3 + 2 * fac["A"] + rng.normal(scale=0.3, size=len(fac))
-    out["selection"] = d.select_model(fac, "y", ["A", "B", "C"])
-    cand = d.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
-    out["optimal"] = d.optimal_design(cand, "a + b", 5, seed=0)
-    out["doptimal"] = d.d_optimal(cand, "a + b", 5, seed=0)
-    out["report"] = d.evaluate_design(fac[["A", "B", "C"]])
-    out["taguchi"] = d.taguchi_analysis(d.taguchi("L4"), rng.uniform(5, 6, size=(4, 3)))
+    out["selection"] = doe.select_model(fac, "y", ["A", "B", "C"])
+    cand = doe.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
+    out["optimal"] = doe.optimal_design(cand, "a + b", 5, seed=0)
+    out["doptimal"] = doe.d_optimal(cand, "a + b", 5, seed=0)
+    out["report"] = doe.evaluate_design(fac[["A", "B", "C"]])
+    out["taguchi"] = doe.taguchi_analysis(
+        doe.taguchi("L4"), rng.uniform(5, 6, size=(4, 3))
+    )
     grr = pd.DataFrame(
         [
             (p, o, 10 + p + 0.2 * o + rng.normal(scale=0.2))
@@ -45,10 +47,10 @@ def _results():
         ],
         columns=["part", "op", "y"],
     )
-    out["grr"] = d.gauge_rr(grr, "y", "part", "op")
-    out["capability"] = d.capability(rng.normal(10, 0.5, 80), 8.0, 12.0)
-    out["power"] = d.simulate_power(lambda g: g.uniform(), n_sim=50, seed=1)
-    out["transform"] = d.box_cox(np.exp(rng.normal(size=50)))
+    out["grr"] = doe.gauge_rr(grr, "y", "part", "op")
+    out["capability"] = doe.capability(rng.normal(10, 0.5, 80), 8.0, 12.0)
+    out["power"] = doe.simulate_power(lambda g: g.uniform(), n_sim=50, seed=1)
+    out["transform"] = doe.box_cox(np.exp(rng.normal(size=50)))
     return out
 
 
@@ -81,7 +83,7 @@ def test_summary_contents(name):
     for needle in EXPECT[name]:
         assert needle in text, (name, needle)
     assert str(res) == text
-    assert d.summary(res) == text
+    assert doe.summary(res) == text
     assert res.summary() == text  # deterministic
 
 
@@ -142,11 +144,11 @@ def test_format_table_cells_and_helpers():
 
 def test_generic_summary_function():
     s = pd.Series({"a": 1.0, "b": 2.5}, name="v")
-    text = d.summary(s)
+    text = doe.summary(s)
     assert "v" in text and "2.5" in text
-    assert d.summary(5) == "5"
-    tab = d.anova(
+    assert doe.summary(5) == "5"
+    tab = doe.anova(
         pd.DataFrame({"g": list("aabbcc"), "y": [1.0, 2, 3, 5, 4, 7]}), "y", ["g"]
     )
-    out = d.summary(tab)
+    out = doe.summary(tab)
     assert "Residual" in out and "Total" in out and "F" in out

@@ -54,13 +54,13 @@ replaced with measurements from a real experiment.
 
 ```python
 import numpy as np
-import doe4all as d
+import doe4all as doe
 
-design = d.full_factorial(
+design = doe.full_factorial(
     {"temperature": [-1, 1], "pressure": [-1, 1], "speed": [-1, 1]},
     replicates=2,
 )
-runs = d.randomize(design, seed=1)
+runs = doe.randomize(design, seed=1)
 rng = np.random.default_rng(1)
 runs["yield"] = (
     80
@@ -70,8 +70,8 @@ runs["yield"] = (
     + rng.normal(scale=0.8, size=len(runs))
 )
 
-print(d.anova(runs, "yield", ["temperature", "pressure", "speed"]))
-fit = d.fit(runs, "yield", "temperature + pressure + temperature:pressure")
+print(doe.anova(runs, "yield", ["temperature", "pressure", "speed"]))
+fit = doe.fit(runs, "yield", "temperature + pressure + temperature:pressure")
 print(fit.summary())
 ```
 
@@ -94,7 +94,7 @@ and [Analyzing experiments](https://jestebanmejiav.github.io/doe4all/analysis/).
 ## Modules
 
 The public core functions are also available at the top level, for example
-`import doe4all as d`. The beginner functions intentionally remain under
+`import doe4all as doe`. The beginner functions intentionally remain under
 `doe4all.personal` so the main API stays focused on technical workflows.
 
 <details>

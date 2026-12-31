@@ -40,7 +40,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import doe4all as d
+import doe4all as doe
 
 plt.rcParams.update(
     {"figure.figsize": (7, 4), "figure.dpi": 100, "axes.grid": True, "grid.alpha": 0.3}
@@ -63,7 +63,7 @@ rng = np.random.default_rng(99)
 
 # %%
 f = 4.0 / 8.0
-per_arm = d.sample_size_anova(effect_size=f, k=3, alpha=0.05, power=0.80)
+per_arm = doe.sample_size_anova(effect_size=f, k=3, alpha=0.05, power=0.80)
 print(f"effect size f = {f:.2f}: {per_arm} patients per arm for 80% power")
 
 # %% [markdown]
@@ -128,8 +128,8 @@ fig.tight_layout()
 # ## 3. Unadjusted analysis (the baseline is ignored)
 
 # %%
-unadjusted = d.anova(trial, "change", ["arm"])
-print(d.summary(unadjusted))
+unadjusted = doe.anova(trial, "change", ["arm"])
+print(doe.summary(unadjusted))
 
 # %% [markdown]
 # The arm effect is significant, but look at the residual mean square (about 96): this is
@@ -142,8 +142,8 @@ print(d.summary(unadjusted))
 # arms *at the same baseline*.
 
 # %%
-adjusted = d.ancova(trial, "change", ["arm"], ["baseline"])
-print(d.summary(adjusted))
+adjusted = doe.ancova(trial, "change", ["arm"], ["baseline"])
+print(doe.summary(adjusted))
 
 # %% [markdown]
 # Compare the two tables:
@@ -163,7 +163,7 @@ print(d.summary(adjusted))
 # is misleading. Test it with the arm-by-baseline interaction:
 
 # %%
-d.homogeneity_of_slopes(trial, "change", "arm", "baseline")
+doe.homogeneity_of_slopes(trial, "change", "arm", "baseline")
 
 # %% [markdown]
 # A large p-value (about 0.65) gives no evidence against equal slopes: the common-slope
@@ -173,10 +173,10 @@ d.homogeneity_of_slopes(trial, "change", "arm", "baseline")
 # The picture shows parallel lines, one per arm:
 
 # %%
-fit_common = d.fit(trial, "change", "arm + baseline")
+fit_common = doe.fit(trial, "change", "arm + baseline")
 grid = np.linspace(trial["baseline"].min(), trial["baseline"].max(), 40)
 curves = pd.concat([pd.DataFrame({"arm": a, "baseline": grid}) for a in arms], ignore_index=True)
-curves["fitted"] = d.predict(fit_common, curves)
+curves["fitted"] = doe.predict(fit_common, curves)
 
 fig, ax = plt.subplots(figsize=(7.5, 4.4))
 for arm, grp in trial.groupby("arm"):
@@ -199,7 +199,7 @@ fig.tight_layout()
 # looked like if all patients had started equal).
 
 # %%
-adj = d.adjusted_means(trial, "change", "arm", "baseline")
+adj = doe.adjusted_means(trial, "change", "arm", "baseline")
 raw = trial.groupby("arm")["change"].agg(["mean", "sem"]).reset_index()
 comparison = adj.merge(raw, on="arm").rename(
     columns={"adjusted_mean": "adjusted", "std_error": "se adj", "mean": "raw mean", "sem": "se raw"}
@@ -234,7 +234,7 @@ fig.tight_layout()
 # keeps the baseline adjustment and gives honest standard errors.
 
 # %%
-mixed = d.mixed_model(trial, "change", "arm + baseline", random=["site"])
+mixed = doe.mixed_model(trial, "change", "arm + baseline", random=["site"])
 print(mixed.summary())
 
 # %% [markdown]
@@ -263,7 +263,7 @@ axes[0].axvline(0, color="red", ls="--")
 axes[0].set_yticks(y, ["drug A", "drug B"])
 axes[0].set_xlabel("Change versus control (mmHg), 95% CI")
 axes[0].set_title("Drug effects from the mixed model")
-trial["residual"] = trial["change"] - d.predict(fit_common, trial)
+trial["residual"] = trial["change"] - doe.predict(fit_common, trial)
 site_means = trial.groupby("site")["residual"].agg(["mean", "sem"]).sort_index()
 axes[1].errorbar(site_means["mean"], np.arange(6), xerr=1.96 * site_means["sem"], fmt="o", capsize=4)
 axes[1].axvline(0, color="k", ls="--")
@@ -282,7 +282,7 @@ pd.DataFrame({"effect": effects["estimate"], "low": low, "high": high}).round(1)
 # The clinical question is *how many mmHg* the drug lowers pressure, not only whether the
 # p-value is small, so the intervals belong in the report. If you also compare the two
 # drugs with each other, correct the p-values for the number of comparisons
-# (`d.adjust_pvalues`).
+# (`doe.adjust_pvalues`).
 #
 # ## Pitfalls to avoid
 #

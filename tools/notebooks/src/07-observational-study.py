@@ -44,7 +44,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import doe4all as d
+import doe4all as doe
 from doe4all import plots
 
 plt.rcParams.update(
@@ -119,7 +119,7 @@ print(f"naive difference          : {naive:+.3f}")
 # We estimate the score with a logistic regression.
 
 # %%
-ps = d.propensity_scores(patients, program)
+ps = doe.propensity_scores(patients, program)
 
 fig, ax = plt.subplots(figsize=(7.5, 4))
 bins = np.linspace(0, 1, 31)
@@ -143,10 +143,10 @@ fig.tight_layout()
 # review. An undefined SMD due to separation also requires attention.
 
 # %%
-before = d.balance_table(patients, program)
+before = doe.balance_table(patients, program)
 bounded = np.clip(ps, 0.01, 0.99)  # same limits as ate_ipw and ate_aipw
 weights = np.where(program == 1, 1 / bounded, 1 / (1 - bounded))
-after = d.balance_table(patients, program, weights)
+after = doe.balance_table(patients, program, weights)
 pd.concat({"unadjusted": before["smd"], "weighted": after["smd"]}, axis=1)
 
 # %%
@@ -174,7 +174,7 @@ fig.tight_layout()
 #   provided their scores differ by at most 0.02. A control can be used repeatedly.
 
 # %%
-pairs = d.match_nearest(ps, program, caliper=0.02)
+pairs = doe.match_nearest(ps, program, caliper=0.02)
 matched = readmitted[pairs["treated_idx"]].mean() - readmitted[pairs["control_idx"]].mean()
 print(f"{len(pairs)} of {int(program.sum())} enrolled patients matched within a caliper of 0.02")
 print(f"{pairs['control_idx'].nunique()} distinct controls, {program.sum() - len(pairs)} unmatched patients")
@@ -183,10 +183,10 @@ assert (pairs["distance"] <= 0.02).all()
 estimates = pd.Series(
     {
         "naive": naive,
-        "IPW": d.ate_ipw(readmitted, program, ps),
-        "stratified": d.ate_stratified(readmitted, program, ps, n_strata=10),
+        "IPW": doe.ate_ipw(readmitted, program, ps),
+        "stratified": doe.ate_stratified(readmitted, program, ps, n_strata=10),
         "matched": matched,
-        "AIPW": d.ate_aipw(readmitted, patients, program, ps),
+        "AIPW": doe.ate_aipw(readmitted, patients, program, ps),
     },
     name="estimated effect",
 )
@@ -210,12 +210,12 @@ estimates.round(3).to_frame()
 
 # %%
 ci = {}
-ci["IPW"] = d.bootstrap_ci(
-    lambda y, x, t: d.ate_ipw(y, t, d.propensity_scores(x, t)),
+ci["IPW"] = doe.bootstrap_ci(
+    lambda y, x, t: doe.ate_ipw(y, t, doe.propensity_scores(x, t)),
     readmitted, patients, program, n_boot=100, seed=1,
 )
-ci["AIPW"] = d.bootstrap_ci(
-    d.ate_aipw, readmitted, patients, program, n_boot=100, seed=1,
+ci["AIPW"] = doe.bootstrap_ci(
+    doe.ate_aipw, readmitted, patients, program, n_boot=100, seed=1,
 )
 
 fig, ax = plt.subplots(figsize=(7.5, 3.6))
@@ -266,7 +266,7 @@ stores["sales"] = (
 )
 stores = stores.astype({"treated": int})
 
-did = d.diff_in_diff(stores, "sales", "treated", "post")
+did = doe.diff_in_diff(stores, "sales", "treated", "post")
 means = stores.groupby(["treated", "post"])["sales"].mean().unstack()
 means.index = ["control stores", "treated stores"]
 means.columns = ["before", "after"]
@@ -312,7 +312,7 @@ pre["sales"] = (
 )
 pre = pre.astype({"treated": int})
 
-trend = d.fit(pre, "sales", "week + treated + week:treated")
+trend = doe.fit(pre, "sales", "week + treated + week:treated")
 trend.coefficients.loc[["week:treated"], ["estimate", "std_error", "p_value"]]
 
 # %% [markdown]
@@ -329,8 +329,8 @@ changes = (
     .assign(change=lambda t: t[1] - t[0])
     .reset_index()
 )
-did_fit = d.fit(changes, "change", "treated")  # change in treated minus change in the rest
-ci_did = d.conf_int(did_fit).loc["treated"]
+did_fit = doe.fit(changes, "change", "treated")  # change in treated minus change in the rest
+ci_did = doe.conf_int(did_fit).loc["treated"]
 print(f"effect of the price cut: {did_fit.coefficients.loc['treated', 'estimate']:.2f} "
       f"(95% CI {ci_did['lower']:.2f} to {ci_did['upper']:.2f})")
 

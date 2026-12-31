@@ -6,11 +6,11 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-import doe4all as d
+import doe4all as doe
 from doe4all._formula import build_model_matrix
 
-GRID3 = d.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
-GRID5 = d.full_factorial({"a": np.linspace(-1, 1, 5), "b": np.linspace(-1, 1, 5)})
+GRID3 = doe.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
+GRID5 = doe.full_factorial({"a": np.linspace(-1, 1, 5), "b": np.linspace(-1, 1, 5)})
 QUAD = "a + b + a:b + I(a**2) + I(b**2)"
 
 
@@ -34,7 +34,7 @@ def test_d_optimal_matches_brute_force(n, seed):
         _logdet(Xc[list(c)])
         for c in itertools.combinations_with_replacement(range(len(Xc)), n)
     )
-    res = d.optimal_design(GRID3, "a + b", n, "D", seed=seed, n_starts=30)
+    res = doe.optimal_design(GRID3, "a + b", n, "D", seed=seed, n_starts=30)
     assert res.log_det == pytest.approx(best, abs=1e-8)
     assert res.criterion == "D" and len(res.design) == n
 
@@ -42,7 +42,7 @@ def test_d_optimal_matches_brute_force(n, seed):
 @settings(max_examples=12, deadline=None)
 @given(st.sampled_from(["A", "I", "G"]), st.integers(8, 12), st.integers(0, 1000))
 def test_criteria_beat_random_designs(criterion, n, seed):
-    res = d.optimal_design(GRID5, QUAD, n, criterion, seed=seed, n_starts=6)
+    res = doe.optimal_design(GRID5, QUAD, n, criterion, seed=seed, n_starts=6)
     Xc = _X(GRID5, QUAD)
     rng = np.random.default_rng(seed)
     pick = {"A": ("a_value", min), "I": ("i_value", min), "G": ("g_efficiency", max)}[
@@ -53,7 +53,7 @@ def test_criteria_beat_random_designs(criterion, n, seed):
         sub = GRID5.iloc[idx].reset_index(drop=True)
         if _logdet(Xc[idx]) == -np.inf:
             continue
-        other = d.optimal_design.__globals__["_metrics"](Xc[idx], Xc)
+        other = doe.optimal_design.__globals__["_metrics"](Xc[idx], Xc)
         value = {"A": other[1], "I": other[2], "G": other[3]}[criterion]
         mine = getattr(res, pick[0])
         assert pick[1](mine, value) == pytest.approx(mine, rel=1e-9)
@@ -61,8 +61,8 @@ def test_criteria_beat_random_designs(criterion, n, seed):
 
 
 def test_metrics_for_two_level_orthogonal_design():
-    full = d.full_factorial({"x1": [-1, 1], "x2": [-1, 1], "x3": [-1, 1]})
-    crit = d.design_criteria(full, "x1 + x2 + x3", seed=0)
+    full = doe.full_factorial({"x1": [-1, 1], "x2": [-1, 1], "x3": [-1, 1]})
+    crit = doe.design_criteria(full, "x1 + x2 + x3", seed=0)
     assert crit["d_efficiency"] == pytest.approx(1.0)
     assert crit["g_efficiency"] == pytest.approx(1.0)
     assert crit["a_value"] == pytest.approx(4 / 8)
@@ -73,14 +73,14 @@ def test_metrics_for_two_level_orthogonal_design():
 def test_mean_spv_over_design_points_equals_p(n, seed):
     rng = np.random.default_rng(seed)
     design = pd.DataFrame(rng.uniform(-1, 1, size=(n, 2)), columns=["a", "b"])
-    spv = d.prediction_variance(design, "a + b", design)
+    spv = doe.prediction_variance(design, "a + b", design)
     assert spv.mean() == pytest.approx(3.0)
     assert (spv > 0).all()
 
 
 def test_fds_curve_properties():
-    design = d.central_composite(2, center=3)
-    fds = d.fds_curve(
+    design = doe.central_composite(2, center=3)
+    fds = doe.fds_curve(
         design, "x1 + x2 + x1:x2 + I(x1**2) + I(x2**2)", n_samples=500, seed=1
     )
     assert fds["fraction"].iloc[-1] == 1.0
@@ -89,20 +89,20 @@ def test_fds_curve_properties():
         np.random.default_rng(0).uniform(-1, 1, size=(300, 2)), columns=["x1", "x2"]
     )
     formula = "x1 + x2"
-    direct = np.sort(d.prediction_variance(design, formula, region))
-    fds2 = d.fds_curve(design, formula, region=region)
+    direct = np.sort(doe.prediction_variance(design, formula, region))
+    fds2 = doe.fds_curve(design, formula, region=region)
     assert np.allclose(fds2["spv"], direct)
     q = fds2["spv"].iloc[149]
     assert (direct <= q).mean() == pytest.approx(fds2["fraction"].iloc[149])
-    crit = d.design_criteria(design, formula, region=region)
+    crit = doe.design_criteria(design, formula, region=region)
     assert crit["i_value"] == pytest.approx(direct.mean())
     assert crit["g_max"] == pytest.approx(direct.max())
 
 
 @pytest.mark.parametrize("criterion", ["D", "A", "I", "G"])
 def test_optimal_design_deterministic_and_valid(criterion):
-    a = d.optimal_design(GRID3, "a + b", 5, criterion, seed=4, n_starts=3)
-    b = d.optimal_design(GRID3, "a + b", 5, criterion, seed=4, n_starts=3)
+    a = doe.optimal_design(GRID3, "a + b", 5, criterion, seed=4, n_starts=3)
+    b = doe.optimal_design(GRID3, "a + b", 5, criterion, seed=4, n_starts=3)
     pd.testing.assert_frame_equal(a.design, b.design)
     keys = set(map(tuple, GRID3.to_numpy()))
     assert all(tuple(r) in keys for r in a.design.to_numpy())
@@ -111,24 +111,24 @@ def test_optimal_design_deterministic_and_valid(criterion):
 
 def test_optimal_design_errors():
     with pytest.raises(ValueError, match="criterion"):
-        d.optimal_design(GRID3, "a + b", 5, "E")
+        doe.optimal_design(GRID3, "a + b", 5, "E")
     with pytest.raises(ValueError):
-        d.optimal_design(GRID3, "a + b + a:b", 2)
+        doe.optimal_design(GRID3, "a + b + a:b", 2)
     big = pd.DataFrame(
         np.random.default_rng(0).uniform(size=(3200, 2)), columns=["a", "b"]
     )
     with pytest.raises(ValueError, match="G-optimality"):
-        d.optimal_design(big, "a + b", 6, "G", n_starts=1)
+        doe.optimal_design(big, "a + b", 6, "G", n_starts=1)
     with pytest.raises(ValueError, match="singular"):
-        d.prediction_variance(GRID3.iloc[:2], "a + b", GRID3)
-    assert d.d_optimal(GRID3, "a + b", 4, seed=0).d_efficiency > 0
+        doe.prediction_variance(GRID3.iloc[:2], "a + b", GRID3)
+    assert doe.d_optimal(GRID3, "a + b", 4, seed=0).d_efficiency > 0
 
 
 def test_vectorized_d_optimal_is_fast_enough():
-    cand = d.full_factorial(
+    cand = doe.full_factorial(
         {n: np.linspace(-1, 1, 5) for n in "abcd"}
     )  # 625 candidates
-    res = d.d_optimal(cand, "a + b + c + d + a:b + a:c", 14, seed=0, n_starts=2)
+    res = doe.d_optimal(cand, "a + b + c + d + a:b + a:c", 14, seed=0, n_starts=2)
     assert len(res.design) == 14 and res.d_efficiency > 0.5
 
 
@@ -138,8 +138,8 @@ GEN = "a b c d=ab e=ac f=bc g=abc"
 
 
 def test_foldover_dealiases_main_effects_from_two_factor_interactions():
-    base = d.fractional_factorial(GEN)
-    both = d.foldover(base)
+    base = doe.fractional_factorial(GEN)
+    both = doe.foldover(base)
     assert len(both) == 2 * len(base)
     assert list(both["block"]) == [1] * 8 + [2] * 8
     assert (both.drop(columns="block").iloc[8:].to_numpy() == -base.to_numpy()).all()
@@ -157,8 +157,8 @@ def test_foldover_dealiases_main_effects_from_two_factor_interactions():
 
 
 def test_single_factor_foldover_clears_that_factor():
-    base = d.fractional_factorial(GEN)
-    res = d.foldover(base, ["a"])
+    base = doe.fractional_factorial(GEN)
+    res = doe.foldover(base, ["a"])
     cols = [c for c in base.columns if c != "a"]
     for p, q in itertools.combinations(cols, 2):
         assert float(res["a"] @ (res[p] * res[q])) == 0
@@ -167,40 +167,40 @@ def test_single_factor_foldover_clears_that_factor():
 
 
 def test_foldover_errors():
-    base = d.fractional_factorial(GEN)
+    base = doe.fractional_factorial(GEN)
     with pytest.raises(ValueError):
-        d.foldover(base.replace(1, 2))
+        doe.foldover(base.replace(1, 2))
     with pytest.raises(KeyError):
-        d.foldover(base, ["zzz"])
+        doe.foldover(base, ["zzz"])
     with pytest.raises(ValueError):
-        d.foldover(d.foldover(base))
+        doe.foldover(doe.foldover(base))
     with pytest.raises(ValueError):
-        d.foldover(base, [])
+        doe.foldover(base, [])
 
 
 @given(st.integers(2, 4), st.integers(0, 5))
 def test_axial_points_build_a_central_composite(k, c):
-    base = d.full_factorial({f"x{i + 1}": [-1, 1] for i in range(k)})
-    ccd = d.add_axial_points(base, center=c)
+    base = doe.full_factorial({f"x{i + 1}": [-1, 1] for i in range(k)})
+    ccd = doe.add_axial_points(base, center=c)
     pd.testing.assert_frame_equal(
-        ccd, d.central_composite(k, center=c), check_dtype=False
+        ccd, doe.central_composite(k, center=c), check_dtype=False
     )
-    face = d.add_axial_points(base, face=True)
+    face = doe.add_axial_points(base, face=True)
     assert face.abs().max().max() == 1.0
-    assert d.add_axial_points(base, alpha=2.0).abs().max().max() == 2.0
-    assert len(d.add_center_points(base, 3)) == len(base) + 3
-    assert (d.add_center_points(base, 3).iloc[-3:] == 0).all().all()
+    assert doe.add_axial_points(base, alpha=2.0).abs().max().max() == 2.0
+    assert len(doe.add_center_points(base, 3)) == len(base) + 3
+    assert (doe.add_center_points(base, 3).iloc[-3:] == 0).all().all()
 
 
 def test_axial_points_on_a_fraction_use_fraction_size():
-    frac = d.fractional_factorial("a b c d=abc")
-    ccd = d.add_axial_points(frac)
+    frac = doe.fractional_factorial("a b c d=abc")
+    ccd = doe.add_axial_points(frac)
     assert len(ccd) == 8 + 8
     assert ccd.abs().max().max() == pytest.approx(8**0.25)
     with pytest.raises(ValueError):
-        d.add_axial_points(frac, alpha=-1)
+        doe.add_axial_points(frac, alpha=-1)
     with pytest.raises(ValueError):
-        d.add_center_points(pd.DataFrame({"a": ["x"]}))
+        doe.add_center_points(pd.DataFrame({"a": ["x"]}))
 
 
 @settings(max_examples=15)
@@ -208,9 +208,9 @@ def test_axial_points_on_a_fraction_use_fraction_size():
 def test_augment_d_optimal_keeps_existing_and_improves_on_random(
     n_add, criterion, seed
 ):
-    existing = d.full_factorial({"a": [-1.0, 1.0], "b": [-1.0, 1.0]})
+    existing = doe.full_factorial({"a": [-1.0, 1.0], "b": [-1.0, 1.0]})
     n_add = max(n_add, 2)
-    out = d.augment_d_optimal(existing, GRID3, QUAD, n_add, criterion)
+    out = doe.augment_d_optimal(existing, GRID3, QUAD, n_add, criterion)
     assert len(out) == 4 + n_add
     pd.testing.assert_frame_equal(out.iloc[:4].reset_index(drop=True), existing)
     keys = set(map(tuple, GRID3.to_numpy()))
@@ -226,12 +226,12 @@ def test_augment_d_optimal_keeps_existing_and_improves_on_random(
 
 
 def test_augment_makes_a_singular_design_estimable():
-    existing = d.full_factorial({"a": [-1.0, 1.0], "b": [-1.0, 1.0]})
+    existing = doe.full_factorial({"a": [-1.0, 1.0], "b": [-1.0, 1.0]})
     assert _logdet(_X(existing, QUAD)) == -np.inf
-    out = d.augment_d_optimal(existing, GRID3, QUAD, 4)
+    out = doe.augment_d_optimal(existing, GRID3, QUAD, 4)
     assert np.isfinite(_logdet(_X(out, QUAD)))
     with pytest.raises(KeyError):
-        d.augment_d_optimal(existing, GRID3[["a"]], QUAD, 2)
+        doe.augment_d_optimal(existing, GRID3[["a"]], QUAD, 2)
 
 
 # ----------------------------------------------------------------- Taguchi robust
@@ -246,36 +246,38 @@ pos = st.floats(0.1, 100)
 def test_signal_to_noise_formulas_and_scaling(rows, k):
     y = np.array(rows)
     assume((y.var(axis=1, ddof=1) > 1e-6 * y.mean(axis=1) ** 2).all())
-    larger = d.signal_to_noise(y, "larger")
-    smaller = d.signal_to_noise(y, "smaller")
-    nominal = d.signal_to_noise(y, "nominal")
+    larger = doe.signal_to_noise(y, "larger")
+    smaller = doe.signal_to_noise(y, "smaller")
+    nominal = doe.signal_to_noise(y, "nominal")
     assert np.allclose(larger, -10 * np.log10((1 / y**2).mean(axis=1)))
     assert np.allclose(smaller, -10 * np.log10((y**2).mean(axis=1)))
     assert np.allclose(
         nominal, 10 * np.log10(y.mean(axis=1) ** 2 / y.var(axis=1, ddof=1))
     )
-    assert np.allclose(d.signal_to_noise(k * y, "larger"), larger + 20 * np.log10(k))
-    assert np.allclose(d.signal_to_noise(k * y, "smaller"), smaller - 20 * np.log10(k))
-    assert np.allclose(d.signal_to_noise(k * y, "nominal"), nominal)
-    assert np.allclose(d.signal_to_noise(1 / y, "smaller"), larger)
+    assert np.allclose(doe.signal_to_noise(k * y, "larger"), larger + 20 * np.log10(k))
+    assert np.allclose(
+        doe.signal_to_noise(k * y, "smaller"), smaller - 20 * np.log10(k)
+    )
+    assert np.allclose(doe.signal_to_noise(k * y, "nominal"), nominal)
+    assert np.allclose(doe.signal_to_noise(1 / y, "smaller"), larger)
 
 
 def test_signal_to_noise_edge_cases():
-    assert np.isinf(d.signal_to_noise([[2.0, 2.0, 2.0]], "nominal")[0])
-    assert d.signal_to_noise([[10.0, 10.0]], "larger")[0] == pytest.approx(20.0)
+    assert np.isinf(doe.signal_to_noise([[2.0, 2.0, 2.0]], "nominal")[0])
+    assert doe.signal_to_noise([[10.0, 10.0]], "larger")[0] == pytest.approx(20.0)
     with pytest.raises(ValueError):
-        d.signal_to_noise([[1.0, -1.0]], "larger")
+        doe.signal_to_noise([[1.0, -1.0]], "larger")
     with pytest.raises(ValueError):
-        d.signal_to_noise([[1.0]], "nominal")
+        doe.signal_to_noise([[1.0]], "nominal")
     with pytest.raises(ValueError):
-        d.signal_to_noise([[1.0, 2.0]], "best")
+        doe.signal_to_noise([[1.0, 2.0]], "best")
     with pytest.raises(ValueError):
-        d.signal_to_noise([[1.0, np.nan]], "smaller")
+        doe.signal_to_noise([[1.0, np.nan]], "smaller")
 
 
 def test_crossed_array():
-    inner, outer = d.taguchi("L4"), d.full_factorial({"n1": [-1, 1], "n2": [-1, 1]})
-    cross = d.crossed_array(inner, outer)
+    inner, outer = doe.taguchi("L4"), doe.full_factorial({"n1": [-1, 1], "n2": [-1, 1]})
+    cross = doe.crossed_array(inner, outer)
     assert len(cross) == 16
     assert cross.groupby("inner_run").size().eq(4).all()
     assert set(cross.columns) == {
@@ -288,16 +290,16 @@ def test_crossed_array():
         "outer_run",
     }
     with pytest.raises(ValueError):
-        d.crossed_array(inner, inner)
+        doe.crossed_array(inner, inner)
 
 
 def test_taguchi_analysis_on_saturated_l8():
-    inner = d.taguchi("L8")
+    inner = doe.taguchi("L8")
     rng = np.random.default_rng(0)
     effect = {"c1": 6.0, "c3": 2.0}
     base = 50 + sum(v * np.where(inner[c] == 1, 1, -1) for c, v in effect.items())
     resp = np.asarray(base)[:, None] + rng.normal(scale=0.5, size=(8, 4))
-    res = d.taguchi_analysis(inner, resp, "larger")
+    res = doe.taguchi_analysis(inner, resp, "larger")
     imp = res.importance
     assert imp.loc["c1", "rank"] == 1 and imp.loc["c3", "rank"] == 2
     assert imp["pct_contribution"].sum() == pytest.approx(100.0)
@@ -316,11 +318,11 @@ def test_taguchi_analysis_on_saturated_l8():
 
 
 def test_taguchi_analysis_errors():
-    inner = d.taguchi("L4")
+    inner = doe.taguchi("L4")
     with pytest.raises(ValueError):
-        d.taguchi_analysis(inner, np.ones((3, 2)), "smaller")
+        doe.taguchi_analysis(inner, np.ones((3, 2)), "smaller")
     with pytest.raises(ValueError, match="infinite"):
-        d.taguchi_analysis(inner, np.ones((4, 3)), "nominal")
+        doe.taguchi_analysis(inner, np.ones((4, 3)), "nominal")
 
 
 def test_safe_inverse_flags_singular_matrices():
@@ -345,5 +347,5 @@ def test_optimal_design_survives_batch_inversion_failures(monkeypatch, criterion
         return real_inv(a)
 
     monkeypatch.setattr(np.linalg, "inv", flaky)
-    res = d.optimal_design(GRID3, "a + b", 5, criterion, seed=0, n_starts=2)
+    res = doe.optimal_design(GRID3, "a + b", 5, criterion, seed=0, n_starts=2)
     assert len(res.design) == 5 and np.isfinite(res.a_value)

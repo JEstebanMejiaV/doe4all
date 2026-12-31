@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from scipy import stats
 
-import doe4all as d
+import doe4all as doe
 
 # ---------------------------------------------------------------- ANCOVA
 
@@ -41,7 +41,7 @@ def test_ancova_matches_nested_model_f_tests(seed, k):
     full = np.column_stack([one, x, G])
     rss_full = _rss(full, y)
     df_res = len(df) - full.shape[1]
-    tab = d.ancova(df, "y", ["g"], ["x"])
+    tab = doe.ancova(df, "y", ["g"], ["x"])
     f_g = ((_rss(np.column_stack([one, x]), y) - rss_full) / (k - 1)) / (
         rss_full / df_res
     )
@@ -50,7 +50,7 @@ def test_ancova_matches_nested_model_f_tests(seed, k):
     assert tab.loc["x", "F"] == pytest.approx(f_x)
     assert tab.loc["g", "p_value"] == pytest.approx(stats.f.sf(f_g, k - 1, df_res))
     assert tab.loc["Residual", "df"] == df_res
-    t2 = d.ancova(df, "y", ["g"], ["x"], typ=2)
+    t2 = doe.ancova(df, "y", ["g"], ["x"], typ=2)
     assert t2.loc["g", "sum_sq"] == pytest.approx(tab.loc["g", "sum_sq"])
 
 
@@ -58,7 +58,7 @@ def test_ancova_matches_nested_model_f_tests(seed, k):
 @given(st.integers(0, 10_000))
 def test_adjusted_means_closed_form(seed):
     df = _ancova_data(seed)
-    res = d.adjusted_means(df, "y", "g", "x")
+    res = doe.adjusted_means(df, "y", "g", "x")
     X = np.column_stack([np.ones(len(df)), df["x"], _dummies(df)])
     slope = np.linalg.lstsq(X, df["y"].to_numpy(), rcond=None)[0][1]
     grand_x = df["x"].mean()
@@ -77,30 +77,31 @@ def test_homogeneity_of_slopes():
     inter = np.column_stack([base, G * x[:, None]])
     num = (_rss(base, y) - _rss(inter, y)) / G.shape[1]
     f = num / (_rss(inter, y) / (len(df) - inter.shape[1]))
-    out = d.homogeneity_of_slopes(df, "y", "g", "x")
+    out = doe.homogeneity_of_slopes(df, "y", "g", "x")
     assert list(out.index) == ["g:x"]
     assert out.loc["g:x", "F"] == pytest.approx(f)
     assert out.loc["g:x", "df"] == G.shape[1]
     different = _ancova_data(1, n=30, slopes=[0.0, 2.0, 4.0])
     assert (
-        d.homogeneity_of_slopes(different, "y", "g", ["x"]).loc["g:x", "p_value"] < 1e-6
+        doe.homogeneity_of_slopes(different, "y", "g", ["x"]).loc["g:x", "p_value"]
+        < 1e-6
     )
     same = _ancova_data(1, n=30, slopes=[1.5, 1.5, 1.5])
-    assert d.homogeneity_of_slopes(same, "y", "g", ["x"]).loc["g:x", "p_value"] > 0.01
+    assert doe.homogeneity_of_slopes(same, "y", "g", ["x"]).loc["g:x", "p_value"] > 0.01
 
 
 def test_ancova_errors():
     df = _ancova_data(0)
     with pytest.raises(ValueError):
-        d.ancova(df, "y", ["g"], [])
+        doe.ancova(df, "y", ["g"], [])
     with pytest.raises(ValueError):
-        d.ancova(df, "y", ["g"], ["x"], typ=1)
+        doe.ancova(df, "y", ["g"], ["x"], typ=1)
     with pytest.raises(ValueError, match="numeric"):
-        d.ancova(df.assign(x="a"), "y", ["g"], ["x"])
+        doe.ancova(df.assign(x="a"), "y", ["g"], ["x"])
     with pytest.raises(KeyError):
-        d.ancova(df, "y", ["g"], ["zzz"])
+        doe.ancova(df, "y", ["g"], ["zzz"])
     with pytest.raises(ValueError):
-        d.ancova(df.assign(g="a"), "y", ["g"], ["x"])
+        doe.ancova(df.assign(g="a"), "y", ["g"], ["x"])
 
 
 # --------------------------------------------------------------- selection
@@ -108,7 +109,7 @@ def test_ancova_errors():
 
 def _factorial_data(seed, noise=0.3, reps=2, k=4):
     rng = np.random.default_rng(seed)
-    base = d.full_factorial({n: [-1, 1] for n in "ABCD"[:k]}, replicates=reps)
+    base = doe.full_factorial({n: [-1, 1] for n in "ABCD"[:k]}, replicates=reps)
     y = 5 + 3 * base["A"] + 2 * base["B"] + 1.5 * base["A"] * base["B"]
     base["y"] = y + rng.normal(scale=noise, size=len(base))
     return base
@@ -116,14 +117,14 @@ def _factorial_data(seed, noise=0.3, reps=2, k=4):
 
 def test_information_criteria_match_manual():
     df = _factorial_data(0)
-    f = d.fit(df, "y", "A + B")
+    f = doe.fit(df, "y", "A + B")
     n, k = len(df), 3
     rss = float(f.residuals @ f.residuals)
     ll = -0.5 * n * (np.log(2 * np.pi) + np.log(rss / n) + 1)
-    assert d.loglik(f) == pytest.approx(ll)
-    assert d.aic(f) == pytest.approx(-2 * ll + 2 * (k + 1))
-    assert d.bic(f) == pytest.approx(-2 * ll + (k + 1) * np.log(n))
-    assert d.aic(d.fit(df, "y", "A + B + A:B")) < d.aic(
+    assert doe.loglik(f) == pytest.approx(ll)
+    assert doe.aic(f) == pytest.approx(-2 * ll + 2 * (k + 1))
+    assert doe.bic(f) == pytest.approx(-2 * ll + (k + 1) * np.log(n))
+    assert doe.aic(doe.fit(df, "y", "A + B + A:B")) < doe.aic(
         f
     )  # true interaction improves AIC
 
@@ -132,7 +133,7 @@ def test_information_criteria_match_manual():
 @pytest.mark.parametrize("direction", ["backward", "forward", "both"])
 def test_selection_finds_true_model(criterion, direction):
     df = _factorial_data(3)
-    res = d.select_model(
+    res = doe.select_model(
         df, "y", list("ABCD"), direction=direction, criterion=criterion
     )
     assert {"A", "B", "A:B"} <= set(res.terms)
@@ -163,7 +164,9 @@ def test_selection_finds_true_model(criterion, direction):
 )
 def test_selection_respects_hierarchy(seed, direction, criterion, noise):
     df = _factorial_data(seed, noise=noise, reps=2, k=3)
-    res = d.select_model(df, "y", list("ABC"), direction=direction, criterion=criterion)
+    res = doe.select_model(
+        df, "y", list("ABC"), direction=direction, criterion=criterion
+    )
     terms = set(res.terms)
     for t in terms:
         parts = t.split(":")
@@ -175,23 +178,25 @@ def test_selection_respects_hierarchy(seed, direction, criterion, noise):
 @given(st.integers(0, 10_000), st.sampled_from(["aic", "bic"]))
 def test_selection_improves_criterion(seed, criterion):
     df = _factorial_data(seed, noise=1.0, k=3)
-    full = d.fit(df, "y", "A + B + C + A:B + A:C + B:C")
-    crit = d.aic if criterion == "aic" else d.bic
-    back = d.select_model(df, "y", list("ABC"), criterion=criterion)
+    full = doe.fit(df, "y", "A + B + C + A:B + A:C + B:C")
+    crit = doe.aic if criterion == "aic" else doe.bic
+    back = doe.select_model(df, "y", list("ABC"), criterion=criterion)
     assert crit(back.fit) <= crit(full) + 1e-8
-    null = d.fit(df, "y", "1")
-    fwd = d.select_model(df, "y", list("ABC"), direction="forward", criterion=criterion)
+    null = doe.fit(df, "y", "1")
+    fwd = doe.select_model(
+        df, "y", list("ABC"), direction="forward", criterion=criterion
+    )
     assert crit(fwd.fit) <= crit(null) + 1e-8
     assert (np.diff(fwd.path["value"].dropna()) < 0).all()
 
 
 def test_without_hierarchy_interaction_can_enter_alone():
     rng = np.random.default_rng(0)
-    df = d.full_factorial({"A": [-1, 1], "B": [-1, 1]}, replicates=8)
+    df = doe.full_factorial({"A": [-1, 1], "B": [-1, 1]}, replicates=8)
     df["y"] = 4 * df["A"] * df["B"] + rng.normal(scale=0.2, size=len(df))
-    free = d.select_model(df, "y", ["A", "B"], direction="forward", hierarchy=False)
+    free = doe.select_model(df, "y", ["A", "B"], direction="forward", hierarchy=False)
     assert free.path.iloc[1]["term"] == "A:B"
-    strict = d.select_model(df, "y", ["A", "B"], direction="forward")
+    strict = doe.select_model(df, "y", ["A", "B"], direction="forward")
     assert "A:B" not in strict.path["term"].iloc[:2].tolist()
     if "A:B" in strict.terms:
         assert {"A", "B"} <= set(strict.terms)
@@ -199,25 +204,25 @@ def test_without_hierarchy_interaction_can_enter_alone():
 
 def test_start_terms_and_errors():
     df = _factorial_data(1, k=3)
-    res = d.select_model(df, "y", list("ABC"), direction="forward", start=["A"])
+    res = doe.select_model(df, "y", list("ABC"), direction="forward", start=["A"])
     assert "A" in res.terms
     with pytest.raises(ValueError):
-        d.select_model(df, "y", list("ABC"), start=["Z"])
+        doe.select_model(df, "y", list("ABC"), start=["Z"])
     with pytest.raises(ValueError):
-        d.select_model(df, "y", list("ABC"), direction="sideways")
+        doe.select_model(df, "y", list("ABC"), direction="sideways")
     with pytest.raises(ValueError):
-        d.select_model(df, "y", list("ABC"), criterion="r2")
+        doe.select_model(df, "y", list("ABC"), criterion="r2")
     with pytest.raises(ValueError, match="numeric"):
-        d.select_model(df.assign(A="x"), "y", list("ABC"))
-    sat = d.full_factorial({"A": [-1, 1], "B": [-1, 1]})
+        doe.select_model(df.assign(A="x"), "y", list("ABC"))
+    sat = doe.full_factorial({"A": [-1, 1], "B": [-1, 1]})
     sat["y"] = [1.0, 2.0, 3.0, 5.0]
     with pytest.raises(ValueError, match="degrees of freedom"):
-        d.select_model(sat, "y", ["A", "B"], criterion="pvalue")
+        doe.select_model(sat, "y", ["A", "B"], criterion="pvalue")
 
 
 def _foldover_data(seed=0):
-    base = d.fractional_factorial("a b c d=ab e=ac f=bc g=abc")
-    both = d.foldover(base)
+    base = doe.fractional_factorial("a b c d=ab e=ac f=bc g=abc")
+    both = doe.foldover(base)
     both["day"] = both["block"].map({1: -1.0, 2: 1.0})
     rng = np.random.default_rng(seed)
     both["y"] = (
@@ -231,10 +236,12 @@ def test_selection_does_not_saturate_a_foldover_design():
     both = _foldover_data()
     names = list("abcdefg") + ["day"]
     for criterion in ("aic", "bic"):
-        res = d.select_model(both, "y", names, direction="forward", criterion=criterion)
+        res = doe.select_model(
+            both, "y", names, direction="forward", criterion=criterion
+        )
         assert res.fit.df_resid >= 3
         assert {"a", "b"} <= set(res.terms)
-    tight = d.select_model(
+    tight = doe.select_model(
         both, "y", names, direction="forward", criterion="bic", min_resid_df=1
     )
     assert tight.fit.df_resid >= 1
@@ -244,6 +251,8 @@ def test_selection_rejects_rank_deficient_start_and_bad_floor():
     both = _foldover_data()
     names = list("abcdefg") + ["day"]
     with pytest.raises(ValueError, match="rank deficient"):
-        d.select_model(both, "y", names, max_order=2)  # backward from 36 aliased terms
+        doe.select_model(
+            both, "y", names, max_order=2
+        )  # backward from 36 aliased terms
     with pytest.raises(ValueError):
-        d.select_model(both, "y", names, direction="forward", min_resid_df=0)
+        doe.select_model(both, "y", names, direction="forward", min_resid_df=0)

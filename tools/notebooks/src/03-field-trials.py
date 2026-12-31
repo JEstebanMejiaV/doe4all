@@ -38,7 +38,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import doe4all as d
+import doe4all as doe
 from doe4all import plots
 
 plt.rcParams.update(
@@ -65,7 +65,7 @@ rng = np.random.default_rng(3)
 # %%
 true_yield = {"Alba": 6.0, "Brio": 6.4, "Cima": 7.1, "Duna": 6.2}  # t/ha
 f = np.std(list(true_yield.values())) / 0.5
-n = d.sample_size_anova(effect_size=f, k=4, alpha=0.05, power=0.80)
+n = doe.sample_size_anova(effect_size=f, k=4, alpha=0.05, power=0.80)
 print(f"effect size f = {f:.2f}  ->  {n} plots per variety for 80% power")
 
 # %% [markdown]
@@ -79,7 +79,7 @@ print(f"effect size f = {f:.2f}  ->  {n} plots per variety for 80% power")
 
 # %%
 sizes = np.linspace(0.3, 1.2, 25)
-needed = [d.sample_size_anova(effect_size=e, k=4, power=0.8) for e in sizes]
+needed = [doe.sample_size_anova(effect_size=e, k=4, power=0.8) for e in sizes]
 fig, ax = plt.subplots(figsize=(6.5, 3.8))
 ax.plot(sizes, needed, "o-", ms=4)
 ax.axvline(f, color="red", ls="--", label=f"this trial (f = {f:.2f})")
@@ -94,11 +94,11 @@ fig.tight_layout()
 # ## 2. Randomized complete block design
 #
 # Six blocks (six areas of the field with similar soil), each containing one plot of
-# each variety in random order. `d.randomized_block` produces the layout; each block
+# each variety in random order. `doe.randomized_block` produces the layout; each block
 # gets its own random order.
 
 # %%
-layout = d.randomized_block(list(true_yield), n_blocks=6, seed=3)
+layout = doe.randomized_block(list(true_yield), n_blocks=6, seed=3)
 layout["position"] = layout.groupby("block").cumcount() + 1
 plan = layout.pivot(index="block", columns="position", values="treatment")
 plan.columns = [f"plot {c}" for c in plan.columns]
@@ -156,9 +156,9 @@ fig.tight_layout()
 # the varieties are tested.
 
 # %%
-table = d.anova(layout, "yield_t_ha", ["variety"], block="block")
-print(d.summary(table))
-d.effect_sizes(table)
+table = doe.anova(layout, "yield_t_ha", ["variety"], block="block")
+print(doe.summary(table))
+doe.effect_sizes(table)
 
 # %% [markdown]
 # - The **block** row is huge (F around 16): the blocks really differ. Without blocking,
@@ -170,7 +170,7 @@ d.effect_sizes(table)
 # Compare with the analysis that ignores the blocks:
 
 # %%
-print(d.anova(layout, "yield_t_ha", ["variety"]).loc["variety", ["F", "p_value"]].round(3))
+print(doe.anova(layout, "yield_t_ha", ["variety"]).loc["variety", ["F", "p_value"]].round(3))
 
 # %% [markdown]
 # Without the block term the variety test is nowhere near significant (p about 0.55). The
@@ -186,12 +186,12 @@ print(d.anova(layout, "yield_t_ha", ["variety"]).loc["variety", ["F", "p_value"]
 
 # %%
 layout["block"] = layout["block"].astype(str)  # treat as a category, not a number
-model = d.fit(layout, "yield_t_ha", "variety + block")
+model = doe.fit(layout, "yield_t_ha", "variety + block")
 
 mask = model.coefficients.index.str.startswith("variety")
 contrasts = model.coefficients.loc[mask, ["estimate", "std_error", "p_value"]].copy()
-contrasts["p_holm"] = d.adjust_pvalues(contrasts["p_value"], "holm")
-ci = d.conf_int(model).loc[contrasts.index]
+contrasts["p_holm"] = doe.adjust_pvalues(contrasts["p_value"], "holm")
+ci = doe.conf_int(model).loc[contrasts.index]
 contrasts = contrasts.join(ci)
 contrasts
 
@@ -233,7 +233,7 @@ fig.tight_layout()
 # exactly once in every row and every column. A 4×4 square uses only 16 plots.
 
 # %%
-square = d.latin_square(list(true_yield), seed=5)
+square = doe.latin_square(list(true_yield), seed=5)
 row_effect, col_effect = rng.normal(0, 0.6, 4), rng.normal(0, 0.4, 4)
 square["yield_t_ha"] = (
     square["treatment"].map(true_yield)
@@ -255,7 +255,7 @@ ax.set_title("Latin square: variety and yield (t/ha)")
 fig.tight_layout()
 
 # %%
-d.anova(square, "yield_t_ha", ["row", "col", "treatment"], max_order=1)
+doe.anova(square, "yield_t_ha", ["row", "col", "treatment"], max_order=1)
 
 # %% [markdown]
 # The ANOVA has three sources: rows, columns and varieties. Both blocking directions
@@ -277,7 +277,7 @@ d.anova(square, "yield_t_ha", ["row", "col", "treatment"], max_order=1)
 # - Fertilizer and the interaction are compared *within* whole plots, with less noise.
 
 # %%
-design = d.split_plot(
+design = doe.split_plot(
     whole={"irrigation": ["rainfed", "drip", "sprinkler"]},
     sub={"fertilizer": ["standard", "enriched"]},
     replicates=4,
@@ -320,7 +320,7 @@ fig.tight_layout()
 # The classical split-plot ANOVA uses a separate error term for each level:
 
 # %%
-d.anova(design, "yield_t_ha", ["irrigation", "fertilizer"], whole_plot="whole_plot")
+doe.anova(design, "yield_t_ha", ["irrigation", "fertilizer"], whole_plot="whole_plot")
 
 # %% [markdown]
 # Notice the row `Whole-plot error` (9 degrees of freedom) and that **irrigation is tested
@@ -333,7 +333,7 @@ d.anova(design, "yield_t_ha", ["irrigation", "fertilizer"], whole_plot="whole_pl
 # alphabetical order (drip, enriched), so `rainfed` is negative:
 
 # %%
-mixed = d.mixed_model(design, "yield_t_ha", "irrigation * fertilizer", random=["whole_plot"])
+mixed = doe.mixed_model(design, "yield_t_ha", "irrigation * fertilizer", random=["whole_plot"])
 print(mixed.summary())
 
 # %% [markdown]
@@ -370,4 +370,4 @@ print(mixed.summary())
 #    two ANOVAs. When does blocking stop mattering?
 # 2. Change `replicates=4` in `split_plot` to 2. What happens to the degrees of freedom of
 #    the whole-plot error?
-# 3. Use `d.sample_size_anova` with `power=0.9` and see how many more plots you need.
+# 3. Use `doe.sample_size_anova` with `power=0.9` and see how many more plots you need.

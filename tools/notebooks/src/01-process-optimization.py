@@ -48,7 +48,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import doe4all as d
+import doe4all as doe
 from doe4all import plots
 from doe4all.analysis import rsm_formula
 
@@ -63,7 +63,7 @@ rng = np.random.default_rng(2024)
 #
 # Every factor has a low and a high level in natural units. The design works in
 # **coded units** (-1 = low, +1 = high, 0 = the middle), which puts all factors on the
-# same scale and keeps the arithmetic well conditioned. `d.decode` converts back to
+# same scale and keeps the arithmetic well conditioned. `doe.decode` converts back to
 # natural units when you need a run sheet for the operators.
 
 # %%
@@ -109,15 +109,15 @@ pd.DataFrame(ranges, index=["low (-1)", "high (+1)"]).T
 
 # %%
 generators = "a b c d e=abcd"
-print("Resolution:", d.resolution(generators))
+print("Resolution:", doe.resolution(generators))
 
-screen = d.fractional_factorial(generators)
+screen = doe.fractional_factorial(generators)
 screen.columns = factors  # a..e -> temp..ph
-screen = d.add_center_points(screen, 3)
-runs = d.randomize(screen, seed=11)  # random run order protects against drift
+screen = doe.add_center_points(screen, 3)
+runs = doe.randomize(screen, seed=11)  # random run order protects against drift
 
 print(f"{len(runs)} batches: 16 corner points + 3 center points")
-d.decode(runs, ranges).head(8)
+doe.decode(runs, ranges).head(8)
 
 # %% [markdown]
 # The table above is the **run sheet** the operators would receive, in natural units
@@ -143,8 +143,8 @@ runs[["run", *factors, "yield_pct", "impurity"]].head(8)
 
 # %%
 corners = runs[(runs[factors].abs() == 1).all(axis=1)]
-effects = d.factorial_effects(corners[factors], corners["yield_pct"])
-lenth = d.lenth(effects["effect"])
+effects = doe.factorial_effects(corners[factors], corners["yield_pct"])
+lenth = doe.lenth(effects["effect"])
 
 print(lenth.summary())
 effects.head(8)
@@ -182,7 +182,7 @@ fig.tight_layout()
 center = runs[(runs[factors] == 0).all(axis=1)]
 gap = center["yield_pct"].mean() - corners["yield_pct"].mean()
 print(f"Center minus corner mean yield = {gap:+.2f} percentage points")
-d.curvature_test(runs, "yield_pct", factors)
+doe.curvature_test(runs, "yield_pct", factors)
 
 # %% [markdown]
 # Mean yield at the center exceeds the corner average by about 9 percentage points
@@ -206,9 +206,9 @@ d.curvature_test(runs, "yield_pct", factors)
 
 # %%
 active = ["temp", "time", "catalyst"]
-ccd = d.central_composite(3, center=5)
+ccd = doe.central_composite(3, center=5)
 ccd.columns = active
-ccd = d.randomize(ccd, seed=12)
+ccd = doe.randomize(ccd, seed=12)
 
 fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
 for ax, (x, y) in zip(axes, [("temp", "time"), ("temp", "catalyst"), ("time", "catalyst")]):
@@ -231,7 +231,7 @@ ccd["yield_pct"], ccd["impurity"] = lab(ccd.assign(stirring=1.0, ph=0.0))
 ccd.head()
 
 # %%
-surface = d.rsm_fit(ccd, "yield_pct", active)
+surface = doe.rsm_fit(ccd, "yield_pct", active)
 print(surface.summary())
 
 # %% [markdown]
@@ -249,7 +249,7 @@ print(surface.summary())
 
 # %%
 print("Lack of fit:")
-display(d.lack_of_fit(surface.fit))
+display(doe.lack_of_fit(surface.fit))
 fig = plots.residual_plots(surface.fit)
 fig.suptitle("Residual diagnostics of the yield model")
 fig.tight_layout()
@@ -268,8 +268,8 @@ fig.tight_layout()
 # points on top.
 
 # %%
-fit_yield = d.fit(ccd, "yield_pct", rsm_formula(active))
-fit_impurity = d.fit(ccd, "impurity", "temp + time + temp:time")
+fit_yield = doe.fit(ccd, "yield_pct", rsm_formula(active))
+fit_impurity = doe.fit(ccd, "impurity", "temp + time + temp:time")
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
 plots.contour_plot(fit_yield, "temp", "time", fixed={"catalyst": 0.0}, ax=axes[0])
@@ -295,15 +295,15 @@ fig.tight_layout()
 
 # %%
 targets = {
-    "yield_pct": d.Target("max", low=75, high=90),
-    "impurity": d.Target("min", low=2.0, high=4.0),
+    "yield_pct": doe.Target("max", low=75, high=90),
+    "impurity": doe.Target("min", low=2.0, high=4.0),
 }
 region = {name: (-1.68, 1.68) for name in active}  # stay inside the design region
 
-best = d.desirability({"yield_pct": fit_yield, "impurity": fit_impurity}, targets, region)
+best = doe.desirability({"yield_pct": fit_yield, "impurity": fit_impurity}, targets, region)
 print(best.T.round(3).to_string())
 
-natural = d.decode(best[active], {k: ranges[k] for k in active})
+natural = doe.decode(best[active], {k: ranges[k] for k in active})
 print("\nRecommended settings in natural units:")
 natural.round(2)
 
@@ -332,7 +332,7 @@ fig.tight_layout()
 
 # %%
 optimum = best[active]
-interval = d.predict_interval(fit_yield, optimum, level=0.95, kind="prediction")
+interval = doe.predict_interval(fit_yield, optimum, level=0.95, kind="prediction")
 
 confirm = pd.concat([optimum] * 3, ignore_index=True).assign(stirring=1.0, ph=0.0)
 observed, _ = lab(confirm)

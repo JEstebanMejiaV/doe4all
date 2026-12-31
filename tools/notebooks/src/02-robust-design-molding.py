@@ -49,7 +49,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import doe4all as d
+import doe4all as doe
 
 plt.rcParams.update(
     {"figure.figsize": (7, 4), "figure.dpi": 100, "axes.grid": True, "grid.alpha": 0.3}
@@ -66,15 +66,15 @@ rng = np.random.default_rng(7)
 #
 # ## Planning the experiment
 #
-# `d.taguchi("L9")` returns the standard orthogonal array with levels 1, 2, 3. Each
+# `doe.taguchi("L9")` returns the standard orthogonal array with levels 1, 2, 3. Each
 # column is balanced: every level appears three times, and every pair of columns shows
 # all nine level combinations once. That is what lets us separate the effect of each
 # factor from only 9 runs.
 
 # %%
-inner = d.taguchi("L9")
+inner = doe.taguchi("L9")
 inner.columns = ["melt_temp", "inj_pressure", "cooling_time", "hold_pressure"]
-outer = d.full_factorial({"humidity": [-1, 1], "resin_lot": [-1, 1]})
+outer = doe.full_factorial({"humidity": [-1, 1], "resin_lot": [-1, 1]})
 
 print("Inner array (control factors, levels 1-3):")
 display(inner)
@@ -82,7 +82,7 @@ print("Outer array (noise factors, coded -1/+1):")
 display(outer)
 
 # %%
-layout = d.crossed_array(inner, outer)
+layout = doe.crossed_array(inner, outer)
 print(f"{len(layout)} measurements = {len(inner)} control settings x {len(outer)} noise conditions")
 layout.head(8)
 
@@ -138,7 +138,7 @@ fig.tight_layout()
 # (not "as large as possible" or "as small as possible").
 
 # %%
-result = d.taguchi_analysis(inner, responses, kind="nominal")
+result = doe.taguchi_analysis(inner, responses, kind="nominal")
 print(result.summary())
 
 # %%
@@ -219,8 +219,8 @@ current = run_setting({k: 2 for k in inner.columns})
 chosen = run_setting(choice)
 
 predicted = result.predicted_sn
-sn_current = d.signal_to_noise(current[None, :], "nominal")[0]
-sn_chosen = d.signal_to_noise(chosen[None, :], "nominal")[0]
+sn_current = doe.signal_to_noise(current[None, :], "nominal")[0]
+sn_chosen = doe.signal_to_noise(chosen[None, :], "nominal")[0]
 
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 axes[0].bar(["current", "predicted", "chosen\n(measured)"], [sn_current, predicted, sn_chosen],
