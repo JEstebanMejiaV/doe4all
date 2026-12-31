@@ -1,6 +1,12 @@
 """doe4all: design and analysis of experiments and observational studies."""
 
 from doe4all._format import summary
+from doe4all.adaptive import (
+    SimulationCheck,
+    StudyOutcome,
+    simulate_studies,
+    simulate_trial,
+)
 from doe4all.analysis import (
     FitResult,
     LenthResult,
@@ -203,7 +209,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.7.3"
+__version__ = "0.7.4"
 
 __all__ = [
     "BudgetOptimization",
@@ -213,6 +219,10 @@ __all__ = [
     "sensitivity_drivers",
     "design_power",
     "anova_power",
+    "SimulationCheck",
+    "StudyOutcome",
+    "simulate_studies",
+    "simulate_trial",
     "__version__",
     "DOptimalResult",
     "DesignReport",

@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.4]
+
+### Added
+
+- Adaptive power simulation with `SimulationCheck`, `StudyOutcome`, `simulate_studies`, `simulate_trial`.
+
 ## [0.7.3]
 
 ### Added
