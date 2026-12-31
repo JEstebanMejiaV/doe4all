@@ -24,6 +24,7 @@ minor releases may include API changes before `1.0.0`.
   badges, current release status, execution outputs and clearer limitations.
 - Changed the analysis-report example to print its result tables instead of showing only
   non-executed expressions.
+- Removed the separate version-verification command from the README.
 - Simplified README availability wording now that the documented APIs are part of the release.
 
 ## [0.4.0] - 2026-12-31
