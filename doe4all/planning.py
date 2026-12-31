@@ -115,7 +115,7 @@ class StudySpec:
     exploratory: Sequence[str] = ()
     prohibited_combinations: Sequence[Mapping[str, Any]] = ()
     run_cost: float = 1.0
-    version: str = "0.3.1"
+    version: str = "0.4.0"
 
     def __post_init__(self) -> None:
         if not isinstance(self.question, str) or not self.question.strip():
@@ -211,7 +211,7 @@ class StudySpec:
         payload["factors"] = factors
         return cls(
             **{k: v for k, v in payload.items() if k != "version"},
-            version=payload.get("version", "0.3.1"),
+            version=payload.get("version", "0.4.0"),
         )
 
 
