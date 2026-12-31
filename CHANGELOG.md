@@ -3,14 +3,22 @@
 All notable changes to doe4all are recorded here. The project is alpha software, so
 minor releases may include API changes before `1.0.0`.
 
+## [Unreleased]
+
+## [0.7.0]
+
+### Added
+
+- Compare two-arm experiments by cost, power and precision with a budget limit and a resource estimate for the target power.
+- Simulate randomized blocks, repeated runs within assignment units, losses, noise and batch shifts with failure counts and Monte Carlo intervals.
+- Calculate net benefit and break-even volume and compare reading, part and instrument costs using crossed gauge R&R.
+
 ## [0.6.0] - 2026-12-31
 ### Added
 - Added reproducible experiment reports built from the existing audit, analysis and interpretation objects.
 - Added Markdown, self-contained HTML, static PDF and Excel exporters with independent optional dependencies.
 - Added confounding maps, response-surface views with units and region context, and report figure helpers.
 - Added documented process, field, digital-product and authorized real-data cases with dictionaries, provenance, licenses and seeds.
-
-## [Unreleased]
 
 ## [0.5.0] - 2026-12-31
 

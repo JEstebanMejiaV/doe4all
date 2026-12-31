@@ -92,6 +92,13 @@ from doe4all.design import (
     supersaturated_design,
     taguchi,
 )
+from doe4all.economics import (
+    PlanComparison,
+    PlanCosts,
+    UnitBenefit,
+    compare_measurement_options,
+    compare_plans,
+)
 from doe4all.glm import GLMResult, compare_glm, glm, glm_residuals, predict_glm
 from doe4all.inference import (
     AnalysisResult,
@@ -189,7 +196,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "__version__",
@@ -289,6 +296,11 @@ __all__ = [
     "steepest_path",
     "tukey",
     "power_anova",
+    "PlanComparison",
+    "PlanCosts",
+    "UnitBenefit",
+    "compare_measurement_options",
+    "compare_plans",
     "power_factorial",
     "power_ttest",
     "sample_size_anova",
