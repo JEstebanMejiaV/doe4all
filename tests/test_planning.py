@@ -49,7 +49,7 @@ def test_study_spec_round_trips_to_versioned_json(tmp_path):
     payload = json.loads(path.read_text(encoding="utf-8"))
     restored = doe.StudySpec.from_json(path)
 
-    assert payload["version"] == "0.3.0"
+    assert payload["version"] == "0.3.1"
     assert restored.question == study.question
     assert restored.factor_names == ("temperature", "pressure")
     assert restored.factors["temperature"].limits == (140, 190)
@@ -106,7 +106,7 @@ def test_propose_designs_compares_two_factorial_alternatives(tmp_path):
     csv_path = comparison.save_csv(tmp_path / "comparison.csv")
     json_path = comparison.save_json(tmp_path / "comparison.json")
     assert pd.read_csv(csv_path).shape[0] == 2
-    assert json.loads(json_path.read_text(encoding="utf-8"))["version"] == "0.3.0"
+    assert json.loads(json_path.read_text(encoding="utf-8"))["version"] == "0.3.1"
 
 
 def test_propose_screening_and_curvature_respect_budget():
@@ -191,3 +191,98 @@ def test_restricted_nested_mixture_and_batch_helpers():
     assert report["total_runs"] == 16
     assert report["within_budget"]
     assert len(report["design"]) == 16
+
+
+def test_proposed_designs_respect_prohibited_combinations():
+    study = doe.StudySpec(
+        question="q",
+        factors={
+            "oven": doe.FactorSpec("oven", levels=(-1, 1), hard_to_change=True),
+            "dose": doe.FactorSpec("dose", levels=(-1, 1)),
+        },
+        experimental_unit="unit",
+        measurement_unit="y",
+        response="y",
+        budget=8,
+        seed=1,
+        prohibited_combinations=({"oven": -1},),
+    )
+
+    comparison = doe.propose_designs(study, objective="interaction")
+
+    for alternative in comparison.alternatives:
+        assert not (alternative.design["oven"] == -1).any()
+
+
+def test_proposals_use_natural_working_levels_and_curvature_ranges():
+    screening = doe.StudySpec(
+        question="screen",
+        factors={
+            name: doe.FactorSpec(name, levels=(10, 20), limits=(0, 30))
+            for name in ("a", "b", "c", "d")
+        },
+        experimental_unit="unit",
+        measurement_unit="y",
+        response="y",
+        budget=8,
+    )
+    pb = next(
+        item
+        for item in doe.propose_designs(screening, "screening").alternatives
+        if item.name == "Plackett-Burman"
+    )
+    assert set(pb.design["a"]) == {10.0, 20.0}
+
+    curvature = doe.StudySpec(
+        question="curvature",
+        factors={
+            name: doe.FactorSpec(name, levels=(10, 20)) for name in ("a", "b", "c")
+        },
+        experimental_unit="unit",
+        measurement_unit="y",
+        response="y",
+        budget=20,
+    )
+    ccd = next(
+        item
+        for item in doe.propose_designs(curvature, "curvature").alternatives
+        if item.name == "face-centered central composite"
+    )
+    assert set(ccd.design["a"]) == {10.0, 15.0, 20.0}
+
+
+def test_interaction_proposal_allocates_enough_runs_for_model():
+    study = doe.StudySpec(
+        question="q",
+        factors={name: doe.FactorSpec(name, levels=(-1, 1)) for name in "abc"},
+        experimental_unit="unit",
+        measurement_unit="y",
+        response="y",
+        budget=7,
+        seed=0,
+    )
+
+    comparison = doe.propose_designs(study, objective="interaction")
+
+    d_optimal = next(
+        item for item in comparison.alternatives if item.name == "D-optimal candidate"
+    )
+    assert len(d_optimal.design) == 7
+
+
+def test_propose_designs_handles_decimal_run_costs():
+    study = doe.StudySpec(
+        question="q",
+        factors={"a": doe.FactorSpec("a", levels=(-1, 1))},
+        experimental_unit="unit",
+        measurement_unit="y",
+        response="y",
+        budget=1,
+        run_cost=0.1,
+    )
+
+    comparison = doe.propose_designs(study, objective="interaction")
+    full = next(
+        item for item in comparison.alternatives if item.name == "full factorial"
+    )
+    assert len(full.design) == 10

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -114,7 +115,7 @@ class StudySpec:
     exploratory: Sequence[str] = ()
     prohibited_combinations: Sequence[Mapping[str, Any]] = ()
     run_cost: float = 1.0
-    version: str = "0.3.0"
+    version: str = "0.3.1"
 
     def __post_init__(self) -> None:
         if not isinstance(self.question, str) or not self.question.strip():
@@ -210,7 +211,7 @@ class StudySpec:
         payload["factors"] = factors
         return cls(
             **{k: v for k, v in payload.items() if k != "version"},
-            version=payload.get("version", "0.3.0"),
+            version=payload.get("version", "0.3.1"),
         )
 
 
@@ -341,16 +342,57 @@ def _replicate_and_randomize(
     return out
 
 
-def _natural_from_coded(design: pd.DataFrame, study: StudySpec) -> pd.DataFrame:
+def _natural_from_coded(
+    design: pd.DataFrame, study: StudySpec, use_limits: bool = False
+) -> pd.DataFrame:
+    """Convert coded proposals to the study's natural factor settings.
+
+    Screening designs use the declared working levels. Response-surface designs
+    may use the wider physical limits when requested, while a factor without
+    limits uses the endpoints of its working levels.
+    """
     out = design.copy()
     for name, spec in study.factors.items():
         if name not in out:
             continue
-        if spec.limits is not None:
-            out = decode(out, {name: spec.limits})
-        elif len(spec.levels) == 2 and set(out[name].dropna().unique()) <= {-1, 1}:
+        if pd.api.types.is_numeric_dtype(pd.Series(spec.levels)):
+            bounds = (
+                spec.limits
+                if use_limits and spec.limits is not None
+                else (spec.levels[0], spec.levels[-1])
+            )
+            out = decode(out, {name: (float(bounds[0]), float(bounds[1]))})
+        elif len(spec.levels) == 2:
             out[name] = out[name].map({-1: spec.levels[0], 1: spec.levels[1]})
     return out
+
+
+def _is_admissible(design: pd.DataFrame, study: StudySpec) -> bool:
+    """Return whether every proposed run obeys the study constraints."""
+    if any(name not in design.columns for name in study.factor_names):
+        return False
+    for name, spec in study.factors.items():
+        values = design[name]
+        if spec.limits is not None:
+            if not pd.api.types.is_numeric_dtype(values):
+                return False
+            lo, hi = spec.limits
+            if not values.between(lo, hi).all():
+                return False
+        if (
+            spec.kind in {"discrete", "categorical"}
+            and not values.isin(spec.levels).all()
+        ):
+            return False
+        if spec.prohibited and values.isin(spec.prohibited).any():
+            return False
+    for prohibited in study.prohibited_combinations:
+        mask = pd.Series(True, index=design.index)
+        for name, value in prohibited.items():
+            mask &= design[name].eq(value)
+        if mask.any():
+            return False
+    return True
 
 
 def _all_two_level(study: StudySpec) -> bool:
@@ -407,9 +449,14 @@ def propose_designs(
         raise ValueError("no admissible candidate combinations remain")
     factors = list(study.factor_names)
     formula = _default_formula(factors)
-    available_runs = int(study.budget // study.run_cost)
+    available_runs = math.floor(study.budget / study.run_cost)
     if available_runs < 1:
         raise ValueError("budget cannot pay for one run")
+    model_parameters = (
+        build_model_matrix(grid[factors], formula)[0].shape[1]
+        if formula is not None
+        else 0
+    )
     if objective == "interaction":
         reps = max(1, available_runs // len(grid))
         if len(grid) <= available_runs:
@@ -433,7 +480,10 @@ def propose_designs(
             sub_runs = int(np.prod([len(x) for x in within.values()]))
             split_reps = max(1, available_runs // (whole_runs * sub_runs))
             split = split_plot(whole, within, replicates=split_reps, seed=study.seed)
-            if _design_cost(split, study) <= study.budget:
+            if (
+                _is_admissible(split, study)
+                and _design_cost(split, study) <= study.budget
+            ):
                 candidates.append(
                     DesignAlternative(
                         "balanced split-plot",
@@ -446,21 +496,26 @@ def propose_designs(
                     )
                 )
         fraction = _fraction_for(study)
-        if fraction is not None and len(fraction[0]) * study.run_cost <= study.budget:
-            candidates.append(
-                DesignAlternative(
-                    "fractional factorial",
-                    _replicate_and_randomize(fraction[0], 1, study.seed),
-                    "Uses half the four-factor factorial to stay within a smaller budget.",
-                    (
-                        "The listed AB/CD alias must be resolved before interpreting those interactions.",
-                    ),
-                    formula=formula,
-                    aliases=fraction[1],
+        if fraction is not None:
+            fraction_design = _replicate_and_randomize(fraction[0], 1, study.seed)
+            if (
+                _is_admissible(fraction_design, study)
+                and _design_cost(fraction_design, study) <= study.budget
+            ):
+                candidates.append(
+                    DesignAlternative(
+                        "fractional factorial",
+                        fraction_design,
+                        "Uses half the four-factor factorial to stay within a smaller budget.",
+                        (
+                            "The listed AB/CD alias must be resolved before interpreting those interactions.",
+                        ),
+                        formula=formula,
+                        aliases=fraction[1],
+                    )
                 )
-            )
         if formula is not None:
-            n_runs = min(available_runs, max(len(factors) + 1, 4))
+            n_runs = min(available_runs, max(model_parameters, 4))
             try:
                 optimal = optimal_design(
                     grid[factors],
@@ -470,7 +525,10 @@ def propose_designs(
                     seed=study.seed,
                 ).design
                 optimal = _replicate_and_randomize(optimal, 1, study.seed)
-                if _design_cost(optimal, study) <= study.budget:
+                if (
+                    _is_admissible(optimal, study)
+                    and _design_cost(optimal, study) <= study.budget
+                ):
                     candidates.append(
                         DesignAlternative(
                             "D-optimal candidate",
@@ -493,11 +551,15 @@ def propose_designs(
                         zip([f"x{i + 1}" for i in range(len(factors))], factors)
                     )
                 )
-                if len(pb) * study.run_cost <= study.budget:
+                pb = _natural_from_coded(pb, study)
+                if (
+                    _is_admissible(pb, study)
+                    and len(pb) * study.run_cost <= study.budget
+                ):
                     candidates.append(
                         DesignAlternative(
                             "Plackett-Burman",
-                            _natural_from_coded(pb, study),
+                            pb,
                             "Screens many main effects with fewer runs.",
                             (
                                 "Two-factor interactions are not separated by the screening design.",
@@ -513,11 +575,15 @@ def propose_designs(
                         zip([f"x{i + 1}" for i in range(len(factors))], factors)
                     )
                 )
-                if len(dsd) * study.run_cost <= study.budget:
+                dsd = _natural_from_coded(dsd, study)
+                if (
+                    _is_admissible(dsd, study)
+                    and len(dsd) * study.run_cost <= study.budget
+                ):
                     candidates.append(
                         DesignAlternative(
                             "definitive screening",
-                            _natural_from_coded(dsd, study),
+                            dsd,
                             "Screens main effects while providing limited curvature information.",
                             ("Interactions are not the primary estimand.",),
                             formula=" + ".join(factors),
@@ -542,9 +608,9 @@ def propose_designs(
         if numeric and len(factors) >= 2:
             ccd = central_composite(len(factors), center=3, face=True)
             ccd = _natural_from_coded(
-                ccd.rename(columns=dict(zip(ccd, factors))), study
+                ccd.rename(columns=dict(zip(ccd, factors))), study, use_limits=True
             )
-            if _design_cost(ccd, study) <= study.budget:
+            if _is_admissible(ccd, study) and _design_cost(ccd, study) <= study.budget:
                 candidates.append(
                     DesignAlternative(
                         "face-centered central composite",
@@ -559,9 +625,12 @@ def propose_designs(
             if len(factors) >= 3:
                 bbd = box_behnken(len(factors), center=3)
                 bbd = _natural_from_coded(
-                    bbd.rename(columns=dict(zip(bbd, factors))), study
+                    bbd.rename(columns=dict(zip(bbd, factors))), study, use_limits=True
                 )
-                if _design_cost(bbd, study) <= study.budget:
+                if (
+                    _is_admissible(bbd, study)
+                    and _design_cost(bbd, study) <= study.budget
+                ):
                     candidates.append(
                         DesignAlternative(
                             "Box-Behnken",

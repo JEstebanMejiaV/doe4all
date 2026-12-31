@@ -23,7 +23,6 @@ from doe4all._formula import ModelSpec, build_model_matrix
 from doe4all._validate import check_dataframe, check_int
 
 CRITERIA = ("D", "A", "I", "G")
-_LOGDET_FLOOR = -30.0
 _MAX_G_CANDIDATES = 3000
 
 
@@ -75,7 +74,7 @@ def _objective(Ms: np.ndarray, criterion: str, Xc: np.ndarray, sigma: np.ndarray
     """Value to minimize for a batch of information matrices (inf if singular)."""
     b = Ms.shape[0]
     sign, logdet = np.linalg.slogdet(Ms)
-    ok = (sign > 0) & np.isfinite(logdet) & (logdet > _LOGDET_FLOOR)
+    ok = (sign > 0) & np.isfinite(logdet)
     out = np.full(b, np.inf)
     if not ok.any():
         return out

@@ -383,8 +383,14 @@ def test_graeco_latin_nonexistent(n):
 def test_minimum_k_errors():
     with pytest.raises(ValueError):
         doe.central_composite(1)
+    with pytest.raises(TypeError):
+        doe.central_composite(2.5)
+    with pytest.raises(ValueError):
+        doe.central_composite(2, alpha=np.inf)
     with pytest.raises(ValueError):
         doe.box_behnken(2)
+    with pytest.raises(TypeError):
+        doe.box_behnken(3.5)
 
 
 def test_d_optimal_too_few_runs():

@@ -61,10 +61,10 @@ or open the [personal quickstart in Google Colab](https://colab.research.google.
 
 ## A complete technical experiment (available from 0.3.0)
 
-> The current PyPI release is `0.2.1`. The planning APIs used in this section
+> The current PyPI release is `0.3.0`. The planning APIs used in this section
 > (`StudySpec`, `propose_designs` and `randomized_factorial`) are available from
-> `doe4all 0.3.0`. Install the unreleased code from `main` only if you need them
-> before the next PyPI release.
+> `doe4all 0.3.0`. Install from `main` only if you need the 0.3.1 fixes before
+> the next PyPI release.
 
 The goal: find the temperature and pressure that make a molded part strongest, with a
 budget of 12 parts.

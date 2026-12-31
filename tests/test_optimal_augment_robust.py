@@ -124,6 +124,18 @@ def test_optimal_design_errors():
     assert doe.d_optimal(GRID3, "a + b", 4, seed=0).d_efficiency > 0
 
 
+def test_optimal_design_accepts_valid_small_scale_factors():
+    scale = 1e-4
+    grid = doe.full_factorial({"a": [-scale, scale], "b": [-scale, scale]})
+
+    criteria = doe.design_criteria(grid, "a + b")
+    assert np.isfinite(criteria["log_det"])
+
+    result = doe.optimal_design(grid, "a + b", n_runs=4, seed=0, n_starts=1)
+    assert np.isfinite(result.log_det)
+    assert len(result.design) == 4
+
+
 def test_vectorized_d_optimal_is_fast_enough():
     cand = doe.full_factorial(
         {n: np.linspace(-1, 1, 5) for n in "abcd"}
@@ -199,6 +211,8 @@ def test_axial_points_on_a_fraction_use_fraction_size():
     assert ccd.abs().max().max() == pytest.approx(8**0.25)
     with pytest.raises(ValueError):
         doe.add_axial_points(frac, alpha=-1)
+    with pytest.raises(ValueError):
+        doe.add_axial_points(frac, alpha=np.inf)
     with pytest.raises(ValueError):
         doe.add_center_points(pd.DataFrame({"a": ["x"]}))
 

@@ -26,7 +26,7 @@ full doe4all library; Cases 11 and 12 show the beginner-friendly `doe4all.person
 | 7 | [Effects without randomizing](07-observational-study.ipynb) | Propensity scores, balance, overlap, matching, IPW and AIPW, bootstrap, difference-in-differences |
 | 8 | [Defect counts and repair times](08-counts-and-times.ipynb) | Poisson with exposure, overdispersion, quasi-Poisson, gamma regression |
 | 9 | [A multicenter trial](09-multicenter-trial.ipynb) | Sample size, ANCOVA, slope homogeneity, adjusted means, mixed model with clinics |
-| 10 | [Experimenting in stages](10-sequential-experimentation.ipynb) | Fold-over, model search, augmenting a design, fraction-of-design-space plots, reading a ridge |
+| 10 | [Experimenting in stages](10-sequential-experimentation.ipynb) | Fold-over, model search, reusing prior runs, comparing prediction variance on a common grid |
 | 11 | [Strength training experiments anyone can run](11-strength-training.ipynb) | Plain-language experiments with `doe4all.personal`: comparing options, testing combinations, before and after |
 | 12 | [Personal quickstart](12-personal-quickstart.ipynb) | Edit a few lists or dictionaries, run the simple functions and read the answer |
 
