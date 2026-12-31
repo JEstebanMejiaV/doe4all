@@ -215,26 +215,71 @@ temperature     150     180     7.885   6.782  8.987  clear_practical_effect
 warnings: ()
 ```
 
-The main result is organized as:
+The main result is organized as several tables. Each block below is a separate
+execution cell; the cells share the `report` object.
 
-print(report.anova.loc[["temperature", "pressure", "temperature:pressure"], ["F", "p_value"]].round(3))
-print(report.effects[["eta_sq", "practical_difference"]])
-print(report.comparisons[["factor", "estimate", "lower", "upper"]])
-print(report.estimability["missing_cells"])
-print(report.diagnostics.head())
+### Model terms and effect sizes
+
+```python
+print(report.anova.loc[
+    ["temperature", "pressure", "temperature:pressure"],
+    ["F", "p_value"],
+].round(3))
+print(report.effects.loc[
+    ["temperature", "pressure", "temperature:pressure"],
+    ["eta_sq", "practical_difference"],
+].round(3))
 ```
 
 ```text
-                          F  p_value
-temperature             0.000   1.000
-temperature:pressure  192.000   0.000
-pressure               48.000   0.000
-[]
+                            F  p_value
+ temperature             3.902    0.084
+ pressure              248.232    0.000
+ temperature:pressure  888.484    0.000
+                      eta_sq  practical_difference
+ temperature            0.003                  2.0
+ pressure               0.216                  2.0
+ temperature:pressure   0.774                  NaN
 ```
 
-The diagnostics table contains one row per observation; its columns include fitted
-values, residuals, leverage and Cook's distance.
+### Comparisons and intervals
 
+```python
+print(report.comparisons[
+    ["factor", "level1", "level2", "estimate", "lower", "upper", "interpretation"]
+].to_string(index=False))
+```
+
+```text
+     factor  level1  level2  estimate  lower  upper          interpretation
+ temperature     150     180    -9.004 -10.106 -7.901  clear_practical_effect
+ temperature     150     180     7.885   6.782  8.987  clear_practical_effect
+    pressure      10      20   -12.907 -14.010 -11.805  clear_practical_effect
+    pressure      10      20     3.981   2.878   5.083  clear_practical_effect
+```
+
+### Estimability and diagnostics
+
+```python
+print("missing cells:", report.estimability["missing_cells"])
+print(report.diagnostics[
+    ["fitted", "residual", "leverage", "cooks_distance"]
+].head(3).round(3).to_string(index=False))
+print(report.assumptions.round(3).to_string(index=False))
+print("warnings:", report.warnings)
+```
+
+```text
+missing cells: []
+ fitted  residual  leverage  cooks_distance
+ 49.502     0.844     0.333           0.554
+ 58.506     0.316     0.333           0.078
+ 58.506    -0.175     0.333           0.024
+        test  statistic  p_value
+shapiro_wilk      0.953    0.678
+      levene      3.732    0.082
+warnings: ()
+```
 The input table should include the measured response, every factor that changed, and the
 identifier for each independent experimental unit. Add covariates, block identifiers or
 whole-plot identifiers when the design used them. A repeated measurement is not an
