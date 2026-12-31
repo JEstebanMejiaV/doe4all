@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.7]
+
+### Added
+
+- Predictive assurance with `AssuranceResult`, `assurance`.
+
 ## [0.7.6]
 
 ### Added
