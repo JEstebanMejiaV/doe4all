@@ -193,6 +193,7 @@ from doe4all.report import (
     create_report,
     export_report,
 )
+from doe4all.returns import investment_analysis
 from doe4all.robust import (
     TaguchiResult,
     crossed_array,
@@ -210,7 +211,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.7.5"
+__version__ = "0.7.6"
 
 __all__ = [
     "BudgetOptimization",
@@ -225,6 +226,7 @@ __all__ = [
     "simulate_studies",
     "simulate_trial",
     "optimize_measurement",
+    "investment_analysis",
     "__version__",
     "DOptimalResult",
     "DesignReport",

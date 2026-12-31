@@ -5,6 +5,12 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.6]
+
+### Added
+
+- Investment risk and information value with `investment_analysis`.
+
 ## [0.7.5]
 
 ### Added
