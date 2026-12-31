@@ -370,7 +370,7 @@ def plan_before_after(
 
     Args:
         subjects: A name for each person or thing measured, for example
-            ``["Ana", "Ben", "Cleo"]`` (at least three, each listed once).
+            ``["Juanito", "Peranito", "Sultanita"]`` (at least three, each listed once).
         question: Your question in your own words (optional).
 
     Returns:
@@ -378,7 +378,7 @@ def plan_before_after(
         ``before`` and ``after`` (both empty until you record them).
 
     Example:
-        >>> plan = plan_before_after(["Ana", "Ben", "Cleo"])
+        >>> plan = plan_before_after(["Juanito", "Peranito", "Sultanita"])
         >>> list(plan.run_sheet.columns)
         ['subject', 'before', 'after']
     """
@@ -386,14 +386,14 @@ def plan_before_after(
         raise TypeError(
             _plain(
                 "Please give the subjects as a list of names, "
-                "such as ['Ana', 'Ben', 'Cleo']."
+                "such as ['Juanito', 'Peranito', 'Sultanita']."
             )
         )
     if not all(isinstance(s, str) for s in subjects):
         raise TypeError(
             _plain(
                 "Each subject must be a name in quotes, "
-                "such as ['Ana', 'Ben', 'Cleo']."
+                "such as ['Juanito', 'Peranito', 'Sultanita']."
             )
         )
     if question is not None and not isinstance(question, str):
@@ -404,13 +404,13 @@ def plan_before_after(
         raise ValueError(
             _plain(
                 "Please give at least three subjects to measure, "
-                "such as ['Ana', 'Ben', 'Cleo']."
+                "such as ['Juanito', 'Peranito', 'Sultanita']."
             )
         )
     if len(set(names)) != len(names):
         raise ValueError(
             _plain(
-                "Please list each subject only once, such as ['Ana', 'Ben', 'Cleo']."
+                "Please list each subject only once, such as ['Juanito', 'Peranito', 'Sultanita']."
             )
         )
 
