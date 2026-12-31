@@ -64,7 +64,7 @@ def main_effects_plot(data: pd.DataFrame, response: str, factors):
     factors = list(factors)
     fig, axes = plt.subplots(1, len(factors), sharey=True, squeeze=False)
     for ax, f in zip(axes[0], factors):
-        means = data.groupby(f)[response].mean()
+        means = data.groupby(f, observed=True)[response].mean()
         ax.plot([str(i) for i in means.index], means.to_numpy(), marker="o")
         ax.set_xlabel(f)
     axes[0][0].set_ylabel(response)
@@ -75,7 +75,7 @@ def main_effects_plot(data: pd.DataFrame, response: str, factors):
 def interaction_plot(data: pd.DataFrame, response: str, x: str, trace: str, ax=None):
     """Interaction plot: mean response by ``x`` with one line per ``trace`` level."""
     ax = _axes(ax)
-    means = data.groupby([trace, x])[response].mean().unstack(trace)
+    means = data.groupby([trace, x], observed=True)[response].mean().unstack(trace)
     for col in means.columns:
         ax.plot(
             [str(i) for i in means.index],
@@ -101,14 +101,38 @@ def residual_plots(fit_result):
     return fig
 
 
-def contour_plot(fit_result, x: str, y: str, fixed=None, n: int = 40, ax=None):
-    """Contour plot of the fitted surface over factors ``x`` and ``y``."""
+def contour_plot(
+    fit_result,
+    x: str,
+    y: str,
+    fixed=None,
+    n: int = 40,
+    ax=None,
+    *,
+    units=None,
+    region=None,
+):
+    """Contour plot over two factors, retaining units, fixed values and region."""
     from doe4all.analysis import predict
 
     ax = _axes(ax)
     d = fit_result.data
-    xs = np.linspace(d[x].min(), d[x].max(), n)
-    ys = np.linspace(d[y].min(), d[y].max(), n)
+    fixed = {} if fixed is None else dict(fixed)
+    units = {} if units is None else dict(units)
+    region = {} if region is None else dict(region)
+
+    def bounds(name: str) -> tuple[float, float]:
+        values = region.get(name)
+        if values is None:
+            return float(d[name].min()), float(d[name].max())
+        if len(values) != 2 or not float(values[0]) < float(values[1]):
+            raise ValueError(f"region for {name!r} must be a low/high pair")
+        return float(values[0]), float(values[1])
+
+    xlo, xhi = bounds(x)
+    ylo, yhi = bounds(y)
+    xs = np.linspace(xlo, xhi, n)
+    ys = np.linspace(ylo, yhi, n)
     gx, gy = np.meshgrid(xs, ys)
     grid = pd.DataFrame({x: gx.ravel(), y: gy.ravel()})
     for col in d.columns:
@@ -116,12 +140,164 @@ def contour_plot(fit_result, x: str, y: str, fixed=None, n: int = 40, ax=None):
             d[col]
         ):
             continue
-        grid[col] = (fixed or {}).get(col, 0.0)
+        grid[col] = fixed.get(col, 0.0)
     z = predict(fit_result, grid).reshape(gx.shape)
     cs = ax.contourf(gx, gy, z, levels=15)
-    ax.figure.colorbar(cs, ax=ax)
-    ax.set_xlabel(x)
-    ax.set_ylabel(y)
+    ax.figure.colorbar(
+        cs,
+        ax=ax,
+        label=f"{fit_result.response}{_unit_text(units, fit_result.response)}",
+    )
+    ax.set_xlabel(f"{x}{_unit_text(units, x)}")
+    ax.set_ylabel(f"{y}{_unit_text(units, y)}")
+    context = [f"region: {x}=[{xlo:g}, {xhi:g}], {y}=[{ylo:g}, {yhi:g}]"]
+    if fixed:
+        context.append("fixed: " + ", ".join(f"{k}={v}" for k, v in fixed.items()))
+    ax.set_title("Response surface\n" + " · ".join(context), fontsize=9)
+    return ax
+
+
+def _unit_text(units, name: str) -> str:
+    unit = ({} if units is None else units).get(name)
+    return f" ({unit})" if unit else ""
+
+
+def response_surface_plot(
+    fit_result,
+    x: str,
+    y: str,
+    fixed=None,
+    n: int = 40,
+    ax=None,
+    *,
+    units=None,
+    region=None,
+):
+    """Draw a three-dimensional response surface with visible context."""
+    plt = _plt()
+    from doe4all.analysis import predict
+
+    if ax is None:
+        fig = plt.figure()
+        ax = fig.add_subplot(111, projection="3d")
+    d = fit_result.data
+    fixed = {} if fixed is None else dict(fixed)
+    units = {} if units is None else dict(units)
+    region = {} if region is None else dict(region)
+
+    def bounds(name: str) -> tuple[float, float]:
+        values = region.get(name)
+        if values is None:
+            return float(d[name].min()), float(d[name].max())
+        if len(values) != 2 or not float(values[0]) < float(values[1]):
+            raise ValueError(f"region for {name!r} must be a low/high pair")
+        return float(values[0]), float(values[1])
+
+    xs = np.linspace(*bounds(x), n)
+    ys = np.linspace(*bounds(y), n)
+    gx, gy = np.meshgrid(xs, ys)
+    grid = pd.DataFrame({x: gx.ravel(), y: gy.ravel()})
+    for col in d.columns:
+        if col in (x, y, fit_result.response) or not pd.api.types.is_numeric_dtype(
+            d[col]
+        ):
+            continue
+        grid[col] = fixed.get(col, 0.0)
+    z = predict(fit_result, grid).reshape(gx.shape)
+    ax.plot_surface(
+        gx, gy, z, cmap="viridis", linewidth=0, antialiased=True, alpha=0.85
+    )
+    ax.set_xlabel(f"{x}{_unit_text(units, x)}")
+    ax.set_ylabel(f"{y}{_unit_text(units, y)}")
+    ax.set_zlabel(f"{fit_result.response}{_unit_text(units, fit_result.response)}")
+    fixed_text = ""
+    if fixed:
+        fixed_text = " · fixed: " + ", ".join(f"{k}={v}" for k, v in fixed.items())
+    ax.set_title(f"Response surface{fixed_text}")
+    return ax
+
+
+def confounding_map(alias_structure, ax=None):
+    """Plot a map of effects that share the same contrast.
+
+    ``alias_structure`` may be the dictionary returned by
+    :func:`doe4all.alias_structure`, or a DataFrame with ``term`` and
+    ``alias``/``aliases`` columns.
+    """
+    ax = _axes(ax)
+    edges = []
+    if isinstance(alias_structure, pd.DataFrame):
+        if "term" not in alias_structure:
+            raise KeyError("term")
+        alias_col = "aliases" if "aliases" in alias_structure else "alias"
+        if alias_col not in alias_structure:
+            raise KeyError("aliases")
+        for _, row in alias_structure.iterrows():
+            values = row[alias_col]
+            if isinstance(values, str):
+                values = [values]
+            edges.extend((str(row["term"]), str(value)) for value in values)
+    elif hasattr(alias_structure, "items"):
+        for term, values in alias_structure.items():
+            if isinstance(values, str):
+                values = [values]
+            edges.extend((str(term), str(value)) for value in values)
+    else:
+        raise TypeError("alias_structure must be a mapping or DataFrame")
+    nodes = list(dict.fromkeys([item for edge in edges for item in edge]))
+    if not nodes:
+        ax.set_title("Confounding map (no aliases)")
+        ax.axis("off")
+        return ax
+    positions = {node: (i % 2, -i // 2) for i, node in enumerate(nodes)}
+    for left, right in edges:
+        x1, y1 = positions[left]
+        x2, y2 = positions[right]
+        ax.plot([x1, x2], [y1, y2], color="0.65", zorder=1)
+    ax.scatter(
+        [positions[node][0] for node in nodes],
+        [positions[node][1] for node in nodes],
+        s=900,
+        zorder=2,
+    )
+    for node, (xpos, ypos) in positions.items():
+        ax.text(xpos, ypos, node, ha="center", va="center", fontsize=8, zorder=3)
+    ax.set_title("Confounding and alias map")
+    ax.axis("off")
+    return ax
+
+
+def influence_plot(diagnostics, ax=None, *, threshold=None):
+    """Plot leverage against standardized residual size and mark influence."""
+    ax = _axes(ax)
+    table = _diagnostic_table(diagnostics)
+    required = {"leverage", "standardized_residual", "cooks_distance"}
+    missing = required - set(table.columns)
+    if missing:
+        raise KeyError(sorted(missing)[0])
+    x = table["leverage"].to_numpy(float)
+    y = table["standardized_residual"].abs().to_numpy(float)
+    if threshold is None:
+        threshold = 4.0 / max(len(table), 1)
+    colors = np.where(
+        table["cooks_distance"].to_numpy(float) > threshold, "tab:red", "tab:blue"
+    )
+    ax.scatter(x, y, c=colors)
+    ax.axhline(3.0, color="gray", linestyle="--", label="|standardized residual| = 3")
+    # The reference uses the number of fitted coefficients, not the number of
+    # columns in a diagnostic table that may also contain run metadata.
+    p = getattr(diagnostics, "coefficients", pd.DataFrame()).shape[0]
+    if not p:
+        p = max(1, table.shape[1])
+    ax.axvline(
+        2.0 * p / max(len(table), 1),
+        color="gray",
+        linestyle=":",
+        label="leverage reference",
+    )
+    ax.set_xlabel("Leverage")
+    ax.set_ylabel("|Standardized residual|")
+    ax.set_title("Influence diagnostics")
     return ax
 
 
@@ -148,7 +324,6 @@ def balance_plot(before: pd.DataFrame, after: pd.DataFrame, ax=None):
 
 def pareto_plot(effects, margin=None, ax=None):
     """Pareto chart of absolute effects, largest first.
-
     ``margin`` draws a reference line, for example the margin of error from
     :func:`doe4all.lenth`.
     """
@@ -168,7 +343,6 @@ def pareto_plot(effects, margin=None, ax=None):
 
 def fds_plot(curves, ax=None):
     """Fraction of design space plot.
-
     ``curves`` is the output of :func:`doe4all.fds_curve` or a mapping from a
     label to such a DataFrame, to compare several designs.
     """
@@ -200,38 +374,8 @@ def _diagnostic_table(diagnostics):
     raise TypeError("diagnostics must be a DataFrame, FitAuditReport or FitResult")
 
 
-def influence_plot(diagnostics, ax=None, *, threshold=None):
-    """Plot leverage against standardized residual size and mark influence."""
-    ax = _axes(ax)
-    table = _diagnostic_table(diagnostics)
-    required = {"leverage", "standardized_residual", "cooks_distance"}
-    missing = required - set(table.columns)
-    if missing:
-        raise KeyError(sorted(missing)[0])
-    x = table["leverage"].to_numpy(float)
-    y = table["standardized_residual"].abs().to_numpy(float)
-    if threshold is None:
-        threshold = 4.0 / max(len(table), 1)
-    colors = np.where(
-        table["cooks_distance"].to_numpy(float) > threshold, "tab:red", "tab:blue"
-    )
-    ax.scatter(x, y, c=colors)
-    ax.axhline(3.0, color="gray", linestyle="--", label="|standardized residual| = 3")
-    ax.axvline(
-        2.0 * table.shape[1] / max(len(table), 1),
-        color="gray",
-        linestyle=":",
-        label="leverage reference",
-    )
-    ax.set_xlabel("Leverage")
-    ax.set_ylabel("|Standardized residual|")
-    ax.set_title("Influence diagnostics")
-    return ax
-
-
 def run_order_plot(diagnostics, order=None, ax=None, *, block=None):
     """Plot residuals in an explicitly supplied execution order.
-
     If ``order`` is omitted, a column named ``order`` in the diagnostic table
     is used.  The input row order is never silently substituted.
     """
@@ -323,6 +467,12 @@ def residual_diagnostics_plot(diagnostics, ax=None, *, order=None, block=None):
     return fig
 
 
-# Public aliases used in reports.
+# Public aliases used in reports and by older notebooks.
 residual_diagnostic_plot = residual_diagnostics_plot
 complete_residual_plots = residual_diagnostics_plot
+confounding_plot = confounding_map
+surface_plot = response_surface_plot
+normal_probability_plot = normal_plot
+semi_normal_plot = half_normal_plot
+response_surface = response_surface_plot
+confounding_terms_plot = confounding_map

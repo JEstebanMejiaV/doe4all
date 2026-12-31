@@ -1,9 +1,10 @@
 # Case studies: worked notebooks
 
-Twelve realistic worked examples, each a Jupyter notebook with its **code, narrative and
+Thirteen realistic worked examples, each a Jupyter notebook with its **code, narrative and
 results**: the printed output of every step and the plots are stored in the file, so you
 can read them here or on GitHub without running anything. The first ten cases use the
-full doe4all library; Cases 11 and 12 show the beginner-friendly `doe4all.personal` flow.
+full doe4all library; Cases 11 and 12 show the beginner-friendly `doe4all.personal`
+flow; Case 13 shows reproducible reports and four export formats.
 
 !!! note "About the data"
     The numbers in these notebooks are **simulated** so that they run anywhere and so that
@@ -29,6 +30,7 @@ full doe4all library; Cases 11 and 12 show the beginner-friendly `doe4all.person
 | 10 | [Experimenting in stages](10-sequential-experimentation.ipynb) | Fold-over, model search, reusing prior runs, comparing prediction variance on a common grid |
 | 11 | [Strength training experiments anyone can run](11-strength-training.ipynb) | Plain-language experiments with `doe4all.personal`: comparing options, testing combinations, before and after |
 | 12 | [Personal quickstart](12-personal-quickstart.ipynb) | Edit a few lists or dictionaries, run the simple functions and read the answer |
+| 13 | [Reporting a twelve-run experiment](13-reporting-12-runs.ipynb) | Reuse one analysis in Markdown, interactive HTML, PDF and Excel |
 
 ## Which function for which question?
 

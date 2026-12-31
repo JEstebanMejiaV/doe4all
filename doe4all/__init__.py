@@ -49,6 +49,15 @@ from doe4all.augment import (
     augment_d_optimal,
     foldover,
 )
+from doe4all.cases import (
+    CaseStudy,
+    case_dictionary,
+    case_metadata,
+    case_study,
+    cases,
+    list_cases,
+    load_case,
+)
 from doe4all.design import (
     DesignReport,
     DOptimalResult,
@@ -157,6 +166,13 @@ from doe4all.power import (
     sample_size_anova,
     sample_size_ttest,
 )
+from doe4all.report import (
+    ExperimentReport,
+    Report,
+    build_report,
+    create_report,
+    export_report,
+)
 from doe4all.robust import (
     TaguchiResult,
     crossed_array,
@@ -173,7 +189,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "__version__",
@@ -344,5 +360,17 @@ __all__ = [
     "PowerResult",
     "simulate_power",
     "power_design",
+    "CaseStudy",
+    "list_cases",
+    "case_study",
+    "load_case",
+    "case_metadata",
+    "case_dictionary",
+    "cases",
+    "ExperimentReport",
+    "Report",
+    "build_report",
+    "create_report",
+    "export_report",
     "summary",
 ]

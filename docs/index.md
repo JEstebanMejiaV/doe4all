@@ -76,9 +76,11 @@ R-squared            0.9894
 
 ## Where next
 
-- [Case studies](notebooks/index.md): twelve realistic worked notebooks, from a process
-  optimization to an A/B test and beginner-friendly personal experiments, each with
-  context, the code, its printed output and its plots.
+- [Case studies](notebooks/index.md): thirteen realistic worked notebooks, from process
+  optimization to A/B testing, beginner-friendly personal experiments and a complete
+  twelve-run report in four formats, each with context, code, output and plots.
+- [Reports and data](reports.md): reusable reports, interactive factor exploration,
+  independent exporters and documented reproducible case data.
 - [Designing experiments](design.md): factorial, screening, blocked, response
   surface, mixture and optimal designs, and how to augment them.
 - [Analyzing experiments](analysis.md): ANOVA (Types I, II and III), effects,

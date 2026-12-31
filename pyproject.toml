@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "doe4all"
-version = "0.5.0"
+version = "0.6.0"
 description = "Python package for the design and analysis of experiments and observational studies"
 authors = ["Juanes Mejia <juanesteban8@gmail.com>"]
 readme = "README.md"
