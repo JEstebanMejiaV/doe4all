@@ -155,7 +155,9 @@ report.figure(
 #
 # The temporary directory keeps this notebook clean. In a project, replace it with a
 # release folder or an artifact directory. The file sizes below confirm that all four
-# formats were created from this report object.
+# formats were created from this report object. Excel is optional: when its writer is not
+# installed, the notebook records that fact and still demonstrates the other three
+# exporters without changing the analysis.
 # %%
 with tempfile.TemporaryDirectory() as directory:
     output = Path(directory)
@@ -168,7 +170,11 @@ with tempfile.TemporaryDirectory() as directory:
     report.to_markdown(paths["markdown"])
     report.to_html(paths["html"])
     report.to_pdf(paths["pdf"])
-    report.to_excel(paths["excel"])
+    try:
+        report.to_excel(paths["excel"])
+    except ImportError:
+        paths.pop("excel")
+        print("Excel export skipped: install openpyxl or xlsxwriter to enable it")
     print({name: path.stat().st_size for name, path in paths.items()})
 # %% [markdown]
 # ## What to review
