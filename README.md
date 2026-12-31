@@ -61,11 +61,11 @@ The module also provides `compare_before_after`, `compare_settings` and
 `how_many_trials`. See the [everyday experiments guide](https://jestebanmejiav.github.io/doe4all/personal/)
 or open the [personal quickstart in Google Colab](https://colab.research.google.com/github/JEstebanMejiaV/doe4all/blob/main/docs/notebooks/12-personal-quickstart.ipynb).
 
-## A complete technical experiment (available from 0.3.0)
+## A complete technical experiment
 
-> The current PyPI release is `0.4.0`. The planning APIs used in this section
-> (`StudySpec`, `propose_designs` and `randomized_factorial`) are available from
-> `doe4all 0.3.0`. The imported-experiment analysis is available from `doe4all 0.4.0`.
+> The current PyPI release is `0.4.0`. This section uses the planning APIs
+> (`StudySpec`, `propose_designs` and `randomized_factorial`). The imported-experiment
+> analysis is documented in the [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/).
 > Install from `main` only if you need the 0.4.1 restricted-design extensions before
 > the next PyPI release.
 
@@ -172,7 +172,7 @@ time would have missed this.
 The [design guide](https://jestebanmejiav.github.io/doe4all/design/) and the
 [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) explain each step.
 
-## Imported experiment analysis (available from 0.4.0)
+## Imported experiment analysis
 
 Use `doe.analyze_experiment` when the run sheet was created outside doe4all. The report
 combines ANOVA, practical effects, planned comparisons, simultaneous intervals,
