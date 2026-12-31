@@ -194,7 +194,10 @@ report = doe.build_report(
 report.to_markdown("report.md")
 report.to_html("report.html")
 report.to_pdf("report.pdf")
-report.to_excel("report.xlsx")
+try:
+    report.to_excel("report.xlsx")
+except ImportError:
+    print("Install openpyxl or xlsxwriter for Excel export")
 ```
 
 The report keeps mean confidence intervals separate from prediction intervals for a
