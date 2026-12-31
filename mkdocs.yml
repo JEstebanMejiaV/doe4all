@@ -62,6 +62,7 @@ nav:
       - Planning: api/planning.md
       - Optimal designs and augmentation: api/optimal.md
       - Analysis: api/analysis.md
+      - Advanced inference: api/inference.md
       - Models and tests: api/models.md
       - Power: api/power.md
       - Observational: api/observational.md

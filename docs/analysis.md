@@ -32,7 +32,41 @@ unbalanced = data.iloc[:-5]
 print(doe.anova(unbalanced, "yield_", ["temp", "catalyst"], typ=3))
 ```
 
-### When a test is unavailable
+## Imported experiments, practical effects and simple comparisons
+
+Use `analyze_experiment` when the run sheet was designed outside doe4all. It records
+which column identifies the unit randomized for each factor, reports ANOVA and effect
+sizes, and computes model-based simple effects with simultaneous intervals. A practical
+difference is a threshold for deciding whether an estimate is large enough to matter;
+it does not replace the uncertainty interval or the statistical test.
+
+```python
+data["unit"] = np.arange(len(data))
+report = doe.analyze_experiment(
+    data,
+    "yield_",
+    ["temp", "catalyst"],
+    randomized_by={"temp": "unit", "catalyst": "unit"},
+    practical_difference=1.5,
+)
+assert {"anova", "effects", "comparisons", "randomization", "warnings"} <= set(
+    report.__dataclass_fields__
+)
+print(report.effects)
+print(report.comparisons.head())
+```
+
+For a factorial with an interaction, each factor is compared within the observed levels
+of the other factors. The `estimate` column is `level1 - level2`; `lower` and `upper`
+are Bonferroni simultaneous intervals by default. `p_adjusted` controls the same family
+of comparisons. Read the practical threshold and the interval together: a statistically
+clear estimate can still be too small to act on, while a practically important interval
+that crosses zero remains inconclusive.
+
+`report.randomization` checks whether each factor is constant within its declared unit.
+A warning means the data structure may not support the claimed independence or error
+term. The report does not silently turn repeated measurements into independent runs.
+
 
 If both mean squares are zero, the F ratio is undefined. ANOVA, the curvature
 test and the lack-of-fit test warn about the absence of variation and return

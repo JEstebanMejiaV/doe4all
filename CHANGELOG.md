@@ -5,6 +5,16 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.4.0] - Unreleased
+
+### Added
+
+- Added `analyze_experiment` for imported experiment tables with ANOVA, effect sizes,
+  practical-difference thresholds, randomization-unit checks and model-based comparisons.
+- Added `simple_effects` with simultaneous confidence intervals and adjusted p-values for
+  factor comparisons within observed levels of other factors.
+- Added the advanced inference API reference and analysis guide examples.
+
 ## [0.3.1] - Unreleased
 
 ### Fixed
@@ -65,6 +75,7 @@ minor releases may include API changes before `1.0.0`.
 - Expanded the technical design, analysis and model APIs.
 
 [Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.3.1...HEAD
+[0.4.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.0
 [0.3.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.3.1
 [0.3.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.3.0
 [0.2.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.2.1
