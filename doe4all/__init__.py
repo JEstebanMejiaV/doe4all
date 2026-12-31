@@ -32,6 +32,7 @@ from doe4all.analysis import (
     tukey,
 )
 from doe4all.ancova import adjusted_means, ancova, homogeneity_of_slopes
+from doe4all.assurance import AssuranceResult, assurance
 from doe4all.audit import (
     AuditReport,
     DesignHypothesis,
@@ -211,7 +212,7 @@ from doe4all.transform import (
     yeo_johnson,
 )
 
-__version__ = "0.7.6"
+__version__ = "0.7.7"
 
 __all__ = [
     "BudgetOptimization",
@@ -227,6 +228,8 @@ __all__ = [
     "simulate_trial",
     "optimize_measurement",
     "investment_analysis",
+    "AssuranceResult",
+    "assurance",
     "__version__",
     "DOptimalResult",
     "DesignReport",
