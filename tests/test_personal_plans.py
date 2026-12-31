@@ -213,7 +213,9 @@ def test_before_after_one_row_per_subject(subjects):
 
 
 def test_before_after_plan_fields():
-    plan = plan_before_after(["Juanito", "Peranito", "Sultanita"], question="Did it work?")
+    plan = plan_before_after(
+        ["Juanito", "Peranito", "Sultanita"], question="Did it work?"
+    )
     assert plan.kind == "before_after"
     assert plan.question == "Did it work?"
     assert plan.choices == {"subject": ("Juanito", "Peranito", "Sultanita")}
@@ -222,7 +224,8 @@ def test_before_after_plan_fields():
 
 
 @pytest.mark.parametrize(
-    "subjects", [[], ["Juanito"], ["Juanito", "Peranito"], ["Juanito", "Juanito", "Peranito"]]
+    "subjects",
+    [[], ["Juanito"], ["Juanito", "Peranito"], ["Juanito", "Juanito", "Peranito"]],
 )
 def test_before_after_needs_three_subjects(subjects):
     with pytest.raises(ValueError, match="at least three subjects"):
@@ -239,7 +242,10 @@ def test_before_after_duplicate_subjects():
     [
         ({"subjects": "Juanito"}, "list of names"),
         ({"subjects": ["Juanito", "Peranito", 3]}, "name in quotes"),
-        ({"subjects": ["Juanito", "Peranito", "Sultanita"], "question": 5}, "text in quotes"),
+        (
+            {"subjects": ["Juanito", "Peranito", "Sultanita"], "question": 5},
+            "text in quotes",
+        ),
     ],
 )
 def test_before_after_wrong_types(kwargs, match):
@@ -383,7 +389,9 @@ def test_record_before_after():
     plan = plan_before_after(["Juanito", "Peranito", "Sultanita"])
     with pytest.raises(TypeError, match="give both lists"):
         plan.record([1, 2, 3])
-    with pytest.raises(ValueError, match="The 'before' value for Peranito has no value"):
+    with pytest.raises(
+        ValueError, match="The 'before' value for Peranito has no value"
+    ):
         plan.record([1, None, 3], [1, 2, 3])
     with pytest.raises(ValueError, match="Expected 3 'after' values"):
         plan.record([1, 2, 3], [1, 2])
