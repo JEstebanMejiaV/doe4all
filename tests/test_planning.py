@@ -49,7 +49,7 @@ def test_study_spec_round_trips_to_versioned_json(tmp_path):
     payload = json.loads(path.read_text(encoding="utf-8"))
     restored = doe.StudySpec.from_json(path)
 
-    assert payload["version"] == "0.4.0"
+    assert payload["version"] == "0.4.1"
     assert restored.question == study.question
     assert restored.factor_names == ("temperature", "pressure")
     assert restored.factors["temperature"].limits == (140, 190)
@@ -106,7 +106,7 @@ def test_propose_designs_compares_two_factorial_alternatives(tmp_path):
     csv_path = comparison.save_csv(tmp_path / "comparison.csv")
     json_path = comparison.save_json(tmp_path / "comparison.json")
     assert pd.read_csv(csv_path).shape[0] == 2
-    assert json.loads(json_path.read_text(encoding="utf-8"))["version"] == "0.4.0"
+    assert json.loads(json_path.read_text(encoding="utf-8"))["version"] == "0.4.1"
 
 
 def test_propose_screening_and_curvature_respect_budget():
