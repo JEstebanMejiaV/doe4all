@@ -59,6 +59,7 @@ nav:
   - API reference:
       - api/index.md
       - Design: api/design.md
+      - Planning: api/planning.md
       - Optimal designs and augmentation: api/optimal.md
       - Analysis: api/analysis.md
       - Models and tests: api/models.md

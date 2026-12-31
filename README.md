@@ -6,31 +6,35 @@
 [![Documentation](https://img.shields.io/badge/docs-online-4c8bf5.svg)](https://jestebanmejiav.github.io/doe4all/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**doe4all** is a Python package for designing and analyzing experiments and observational
-studies. It covers the full path from a randomized run sheet to estimated effects,
-uncertainty, diagnostics and a practical decision.
+**doe4all** is a Python package for planning, running and analyzing experiments and
+observational studies. It takes you from a question and a budget to a randomized run
+sheet, and from the measured results to effects, uncertainty and diagnostics.
+Everything is a pandas `DataFrame`, so each step can be inspected, edited or exported.
 
-There are two ways to use it:
-
-- [`doe4all.personal`](https://jestebanmejiav.github.io/doe4all/personal/) provides four
-  simple functions for everyday questions and returns answers in plain English.
-- The main `doe4all` API provides factorial, response-surface, mixture, quality,
-  observational, power and model-based tools for technical studies.
+- **Plan:** factorial, fractional, screening, blocked, split-plot, response-surface,
+  mixture, nested and optimal designs, compared under the same budget and model.
+- **Analyze:** ANOVA, effects, linear and generalized linear models, mixed models,
+  multiple comparisons, response surfaces and residual diagnostics.
+- **Plan the sample size:** analytical power for common tests and simulation for any
+  design and model.
+- **Learn from non-randomized data:** propensity scores, balance checks, matching,
+  weighting and difference-in-differences.
+- **Start simple:** [`doe4all.personal`](https://jestebanmejiav.github.io/doe4all/personal/)
+  answers everyday questions in plain English, without statistical vocabulary.
 
 ## Install
 
 ```bash
 pip install doe4all
-pip install "doe4all[plots]"   # optional matplotlib support
+pip install "doe4all[plots]"   # adds matplotlib plots
 ```
 
-Python 3.10 or later is supported.
+Python 3.10 or later is supported. The examples below use the conventional alias
+`import doe4all as doe`.
 
-## Everyday experiments in 30 seconds
+## Everyday questions in 30 seconds
 
-Use `doe4all.personal` when you have repeated results from a small everyday comparison.
-The function accepts ordinary dictionaries and returns the decision, the size of the
-difference and a plain-language confidence label.
+Pass the repeated results of each option as a dictionary:
 
 ```python
 from doe4all.personal import compare_options
@@ -41,73 +45,155 @@ print(compare_options({
 }))
 ```
 
-The same module includes `compare_before_after` for paired measurements,
-`compare_settings` for two-choice settings and `how_many_trials` for a starting number
-of repetitions. See the [everyday experiments guide](https://jestebanmejiav.github.io/doe4all/personal/)
+```text
+coffee gave the highest results: 7 on average, 1.5 more than tea (5.5). This is
+likely, but not certain: a gap this large would be unusual by luck alone, and a few
+more trials would make it clearer.
+Confidence: likely
+```
+
+The module also provides `compare_before_after`, `compare_settings` and
+`how_many_trials`. See the [everyday experiments guide](https://jestebanmejiav.github.io/doe4all/personal/)
 or open the [personal quickstart in Google Colab](https://colab.research.google.com/github/JEstebanMejiaV/doe4all/blob/main/docs/notebooks/12-personal-quickstart.ipynb).
 
-## A first technical experiment
+## A complete technical experiment
 
-The core API uses pandas tables. This complete example creates a small randomized
-factorial experiment, simulates a response and fits a model. The same objects can be
-replaced with measurements from a real experiment.
+The goal: find the temperature and pressure that make a molded part strongest, with a
+budget of 12 parts.
+
+### 1. Describe the study and compare designs
+
+A study card records the decisions made before any data are collected. The planner
+then proposes designs that fit the budget and the physical limits, and compares them
+on the same model.
+
+```python
+import doe4all as doe
+
+study = doe.StudySpec(
+    question="Which temperature and pressure give the strongest part?",
+    factors={
+        "temperature": doe.FactorSpec("temperature", levels=(150, 180), limits=(140, 190)),
+        "pressure": doe.FactorSpec("pressure", levels=(10, 20), limits=(5, 25)),
+    },
+    experimental_unit="one independently molded part",
+    measurement_unit="MPa",
+    response="strength",
+    budget=12,
+    seed=7,
+)
+comparison = doe.propose_designs(study, objective="interaction")
+print(comparison.to_frame()[["alternative", "runs", "within_budget", "residual_df", "pure_error_df"]])
+```
+
+```text
+           alternative  runs  within_budget  residual_df  pure_error_df
+0       full factorial    12           True            8              8
+1  D-optimal candidate     4           True            0              0
+```
+
+Both designs estimate the interaction, but only the replicated full factorial leaves
+degrees of freedom to estimate the noise. `study.save_json(...)` stores the versioned
+study card and `comparison.save_csv(...)` stores the comparison.
+
+### 2. Generate the run sheet
+
+Four combinations, three independent parts each, in random order:
+
+```python
+runs = doe.randomized_factorial(
+    {"temperature": [150, 180], "pressure": [10, 20]},
+    replicates=3,
+    seed=7,
+)
+print(runs.head())
+```
+
+```text
+   run  temperature  pressure  replicate
+0    1          150        10          2
+1    2          180        10          2
+2    3          180        10          3
+3    4          150        10          1
+4    5          150        20          1
+```
+
+`run` is the execution order and `replicate` identifies each planned part. Export the
+sheet with `doe.save_design_csv(runs, "runs.csv")`.
+
+### 3. Record the results and analyze them
+
+Here the measurements are simulated. In a real study, fill the `strength` column with
+the measured values.
 
 ```python
 import numpy as np
-import doe4all as doe
 
-design = doe.full_factorial(
-    {"temperature": [-1, 1], "pressure": [-1, 1], "speed": [-1, 1]},
-    replicates=2,
-)
-runs = doe.randomize(design, seed=1)
+cell_means = {(150, 10): 50, (180, 10): 58, (150, 20): 62, (180, 20): 54}
 rng = np.random.default_rng(1)
-runs["yield"] = (
-    80
-    + 4 * runs["temperature"]
-    - 2 * runs["pressure"]
-    + 1.5 * runs["temperature"] * runs["pressure"]
-    + rng.normal(scale=0.8, size=len(runs))
-)
+runs["strength"] = [
+    cell_means[t, p] + rng.normal(0, 1)
+    for t, p in zip(runs["temperature"], runs["pressure"])
+]
 
-print(doe.anova(runs, "yield", ["temperature", "pressure", "speed"]))
-fit = doe.fit(runs, "yield", "temperature + pressure + temperature:pressure")
-print(fit.summary())
+print(runs.pivot_table("strength", "pressure", "temperature").round(1))
+print(doe.anova(runs, "strength", ["temperature", "pressure"]).round(3))
 ```
 
-For a guided explanation, see [Designing experiments](https://jestebanmejiav.github.io/doe4all/design/)
-and [Analyzing experiments](https://jestebanmejiav.github.io/doe4all/analysis/).
+```text
+temperature   150   180
+pressure
+10           49.5  58.5
+20           62.4  54.5
+
+                       sum_sq  df  mean_sq        F  p_value
+temperature             0.939   1    0.939    3.902    0.084
+pressure               59.764   1   59.764  248.232    0.000
+temperature:pressure  213.911   1  213.911  888.484    0.000
+Residual                1.926   8    0.241      NaN      NaN
+Total                 276.540  11      NaN      NaN      NaN
+```
+
+On average, temperature seems to do nothing. The interaction shows why: raising the
+temperature helps at low pressure and hurts at high pressure. Changing one factor at a
+time would have missed this.
+
+The [design guide](https://jestebanmejiav.github.io/doe4all/design/) and the
+[analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) explain each step.
 
 ## Choose a starting point
 
-| Question | Start here |
+| I want to... | Start here |
 | --- | --- |
-| I have a small everyday question | [`doe4all.personal`](https://jestebanmejiav.github.io/doe4all/personal/) |
-| I need a factorial, screening or response-surface design | [`doe4all.design`](https://jestebanmejiav.github.io/doe4all/api/design/) and the [design guide](https://jestebanmejiav.github.io/doe4all/design/) |
-| I need ANOVA, effects, models or diagnostics | [`doe4all.analysis`](https://jestebanmejiav.github.io/doe4all/api/analysis/) and the [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) |
-| I need sample size or power | [`doe4all.power`](https://jestebanmejiav.github.io/doe4all/api/power/) and the [power guide](https://jestebanmejiav.github.io/doe4all/power/) |
-| Treatment was not randomized | [`doe4all.observational`](https://jestebanmejiav.github.io/doe4all/api/observational/) |
-| I need GLMs, mixed models or model selection | [Models and tests](https://jestebanmejiav.github.io/doe4all/api/models/) |
-| I need optimal, robust or mixture designs | [Optimal designs](https://jestebanmejiav.github.io/doe4all/api/optimal/) and [quality](https://jestebanmejiav.github.io/doe4all/quality/) |
-| I want a worked example | [Case studies](https://jestebanmejiav.github.io/doe4all/notebooks/) |
+| Answer a small everyday question | [`doe4all.personal`](https://jestebanmejiav.github.io/doe4all/personal/) |
+| Compare designs for a question and a budget | [`doe4all.planning`](https://jestebanmejiav.github.io/doe4all/api/planning/) and the [design guide](https://jestebanmejiav.github.io/doe4all/design/) |
+| Generate a factorial, screening or response-surface design | [`doe4all.design`](https://jestebanmejiav.github.io/doe4all/api/design/) |
+| Run ANOVA, estimate effects or check a model | [`doe4all.analysis`](https://jestebanmejiav.github.io/doe4all/api/analysis/) and the [analysis guide](https://jestebanmejiav.github.io/doe4all/analysis/) |
+| Choose a sample size | [`doe4all.power`](https://jestebanmejiav.github.io/doe4all/api/power/) and the [power guide](https://jestebanmejiav.github.io/doe4all/power/) |
+| Estimate an effect when treatment was not randomized | [`doe4all.observational`](https://jestebanmejiav.github.io/doe4all/api/observational/) |
+| Fit GLMs or mixed models, or select a model | [Models and tests](https://jestebanmejiav.github.io/doe4all/api/models/) |
+| Build optimal, robust or mixture designs | [Optimal designs](https://jestebanmejiav.github.io/doe4all/api/optimal/) and [quality](https://jestebanmejiav.github.io/doe4all/quality/) |
+| Follow a worked example | [Case studies](https://jestebanmejiav.github.io/doe4all/notebooks/) |
 
 ## Modules
 
-The public core functions are also available at the top level, for example
-`import doe4all as doe`. The beginner functions intentionally remain under
-`doe4all.personal` so the main API stays focused on technical workflows.
+The core functions are available at the top level (`doe.fit`, `doe.full_factorial`).
+Plots live in `doe4all.plots`, and the beginner functions stay in `doe4all.personal` so
+the main API remains focused on technical work.
 
 <details>
-<summary>See the module map</summary>
+<summary>Module map</summary>
 
 | Module | Main capabilities |
 | --- | --- |
+| `doe4all.planning` | Study cards, factor metadata, admissible candidates, design proposals and comparisons, alias reports, nested and partially crossed designs, batches, CSV and JSON export |
 | `doe4all.design` | Factorial, fractional factorial, screening, blocked, split-plot, response-surface, mixture, space-filling and optimal designs |
 | `doe4all.analysis` | ANOVA, effects, linear models, confidence and prediction intervals, diagnostics, curvature and lack-of-fit checks, response surfaces and desirability |
 | `doe4all.posthoc` | Pairwise comparisons and p-value adjustment |
 | `doe4all.nonparametric` | Kruskal-Wallis, Friedman, Welch ANOVA and permutation ANOVA |
 | `doe4all.transform` | Box-Cox and Yeo-Johnson transformations |
 | `doe4all.power` | Power and sample size for t tests, ANOVA and factorial designs |
+| `doe4all.simulation` | Power by simulation for arbitrary designs and models |
 | `doe4all.observational` | Propensity scores, balance, matching, IPW, AIPW and difference-in-differences |
 | `doe4all.glm` | Binomial, Poisson and gamma generalized linear models |
 | `doe4all.ancova` | ANCOVA, adjusted means and equal-slope checks |
@@ -115,46 +201,45 @@ The public core functions are also available at the top level, for example
 | `doe4all.selection` | Hierarchical AIC, BIC and stepwise model selection |
 | `doe4all.optimal` and `doe4all.augment` | D-, A-, I- and G-optimal designs, fold-over and design augmentation |
 | `doe4all.robust`, `doe4all.mixture` and `doe4all.msa` | Taguchi methods, mixture optimization, gauge R&R and capability |
-| `doe4all.simulation` | Power by simulation for arbitrary designs and models |
 | `doe4all.plots` | Effect, main-effect, interaction, residual, contour, balance and design-space plots |
 
 </details>
 
 ## Case studies
 
-Twelve worked notebooks contain the narrative, code, stored output and plots. They cover
-process optimization, robust design, field trials, mixtures, measurement systems, A/B
-testing, observational studies, counts, multicenter trials, staged experimentation and
-beginner-friendly personal experiments.
+Twelve notebooks work through realistic problems with narrative, code, stored output
+and plots: process optimization, robust design, field trials, mixtures, measurement
+systems, A/B testing, observational studies, counts and times, multicenter trials,
+sequential experimentation, strength training and a personal quickstart.
 
-Browse the [case-study index](https://jestebanmejiav.github.io/doe4all/notebooks/) or open
-the [personal quickstart in Colab](https://colab.research.google.com/github/JEstebanMejiaV/doe4all/blob/main/docs/notebooks/12-personal-quickstart.ipynb).
+Browse the [case-study index](https://jestebanmejiav.github.io/doe4all/notebooks/).
 
 ## Documentation
 
-The [documentation site](https://jestebanmejiav.github.io/doe4all/) contains the guides,
-API reference and runnable case studies. Every Python example in `docs/` and this README
-is checked by the test suite.
+The [documentation site](https://jestebanmejiav.github.io/doe4all/) has the guides, the
+API reference and the case studies. The test suite runs every Python example in `docs/`
+and in this README, so the examples stay in sync with the code.
 
-## Development
+## Contributing
+
+Bug reports and feature requests are welcome in the
+[issue tracker](https://github.com/JEstebanMejiaV/doe4all/issues). To report a
+vulnerability, follow the [security policy](SECURITY.md).
+
+To work on the code:
 
 ```bash
 poetry install
-python tools/check_repository_hygiene.py
-pytest                       # fast loop
-pytest -n auto               # in parallel
-pytest --runslow             # include notebook execution
-HYPOTHESIS_PROFILE=ci RUN_SLOW=1 pytest -n auto   # CI-equivalent tests
-black doe4all tests tools/check_repository_hygiene.py
-isort --profile black doe4all tests tools/check_repository_hygiene.py
-mypy
+pytest -n auto                   # fast tests in parallel
+pytest --runslow                 # also execute the notebooks
+black doe4all tests && isort --profile black doe4all tests && mypy
 mkdocs build --strict
 ```
 
-CI runs lint, types, documentation and a fast compatibility matrix on pull requests:
-Python 3.10, 3.12 and 3.15 on Ubuntu plus Python 3.12 on Windows. The full Python
-3.10–3.15 matrix and macOS run on `main`, weekly and by manual dispatch. Repository
-hygiene is checked in both workflows.
+The [development guide](https://jestebanmejiav.github.io/doe4all/development/) covers
+the full checks, notebook builds and the release process. Pull requests run lint, type
+checks, the documentation build and tests on Python 3.10, 3.12 and 3.15 (Ubuntu) and
+3.12 (Windows). The full 3.10–3.15 matrix and macOS run on `main` and weekly.
 
 ## License
 
