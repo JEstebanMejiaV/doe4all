@@ -58,6 +58,94 @@ def _wilson(k: int, n: int, level: float = 0.95) -> tuple[float, float]:
     return float(max(centre - half, 0.0)), float(min(centre + half, 1.0))
 
 
+def _plan_test(
+    treatment: np.ndarray, response: np.ndarray, retained: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Fit unit means on treatment and block intercepts, one study per row.
+
+    Arrays have axes (study, block, assignment unit within block). With one
+    block this is the pooled two-sample t test, with pairs the paired t test.
+    """
+    counts = retained.sum(axis=2, keepdims=True)
+
+    def centered(values: np.ndarray) -> np.ndarray:
+        means = (values * retained).sum(axis=2, keepdims=True) / counts.clip(min=1)
+        return (values - means) * retained
+
+    x, y = centered(treatment), centered(response)
+    df = (counts - (counts > 0)).sum(axis=(1, 2)) - 1
+    info = (x * x).sum(axis=(1, 2))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        estimate = (x * y).sum(axis=(1, 2)) / info
+        residual = y - estimate[:, None, None] * x
+        se = np.sqrt((residual**2).sum(axis=(1, 2)) / df / info)
+        p = 2 * special.stdtr(df, -np.abs(estimate / se))
+    p[(df <= 0) | (info <= 0) | (se <= 0) | ~np.isfinite(se)] = np.nan
+    return estimate, se, df, p
+
+
+def _simulate_plan(
+    rng: np.random.Generator,
+    *,
+    units: int,
+    block_size: int | None,
+    runs_per_unit: int,
+    effect: float,
+    sigma: float,
+    unit_sd: float,
+    batch_sd: float,
+    loss_rate: float,
+    n_sim: int,
+    alpha: float,
+) -> dict[str, float]:
+    """Randomize within complete blocks, lose whole units, then fit survivors."""
+    size = block_size or units
+    blocks = units // size
+    allocation = np.arange(size) % 2
+    hits = positive = failed = covered = 0
+    error_sum = se_sum = 0.0
+    chunk = max(1, 250_000 // units)
+    for start in range(0, n_sim, chunk):
+        shape = (min(chunk, n_sim - start), blocks, size)
+        x = rng.permuted(np.broadcast_to(allocation, shape), axis=2)
+        # Draw the exact Gaussian run mean. A shared unit intercept does
+        # not average away, even with many runs on the same unit.
+        y = effect * x + rng.normal(0, sigma / np.sqrt(runs_per_unit), shape)
+        if unit_sd:
+            y += rng.normal(0, unit_sd, shape)
+        if batch_sd:
+            batch_shape = (*shape[:2], 1) if block_size else shape
+            y += rng.normal(0, batch_sd, batch_shape)
+        retained = rng.random(shape) >= loss_rate
+        estimate, se, df, p = _plan_test(x, y, retained)
+        valid = np.isfinite(p)
+        failed += int((~valid).sum())
+        hits += int((p <= alpha).sum())
+        positive += int(((p <= alpha) & (estimate > 0)).sum())
+        error_sum += float((estimate[valid] - effect).sum())
+        se_sum += float(se[valid].sum())
+        # Invert the same t test at the true effect for interval coverage.
+        t = np.abs((estimate[valid] - effect) / se[valid])
+        covered += int((2 * special.stdtr(df[valid], -t) >= alpha).sum())
+
+    valid_count = n_sim - failed
+    rate = hits / n_sim if valid_count else np.nan
+    low, high = _wilson(hits, n_sim) if valid_count else (np.nan, np.nan)
+    return {
+        "n_sim": n_sim,
+        "n_valid": valid_count,
+        "n_failed": failed,
+        "rejection_rate": rate,
+        "positive_rate": positive / n_sim if valid_count else np.nan,
+        "mc_se": float(np.sqrt(rate * (1 - rate) / n_sim)),
+        "mc_low": low,
+        "mc_high": high,
+        "mean_se": se_sum / valid_count if valid_count else np.nan,
+        "bias": error_sum / valid_count if valid_count else np.nan,
+        "coverage": covered / valid_count if valid_count else np.nan,
+    }
+
+
 def simulate_power(
     simulate: Callable[[np.random.Generator], float],
     n_sim: int = 1000,

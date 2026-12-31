@@ -57,13 +57,20 @@ def power_ttest(
     check_int("n", n, 2)
     check_open_unit("alpha", alpha)
     _check_alt(alternative)
-    df = 2 * n - 2
-    nc = effect_size * np.sqrt(n / 2.0)
+    return _t_power(effect_size * np.sqrt(n / 2.0), 2 * n - 2, alpha, alternative)
+
+
+def _t_power(nc: float, df: int, alpha: float, alternative: str = "two-sided") -> float:
+    """Noncentral t power for a contrast with known planning standard error."""
     if alternative == "two-sided":
         tc = stats.t.ppf(1 - alpha / 2, df)
         return _nct_sf(tc, df, nc) + _nct_cdf(-tc, df, nc)
     tc = stats.t.ppf(1 - alpha, df)
     return _nct_sf(tc, df, nc)
+
+
+class _SampleSizeLimit(ValueError):
+    """The target lies beyond the supported sample size search."""
 
 
 def _min_n(power_fn, target: float, n_min: int = 2, n_max: int = 10_000_000) -> int:
@@ -72,9 +79,9 @@ def _min_n(power_fn, target: float, n_min: int = 2, n_max: int = 10_000_000) -> 
         return n
     hi = n
     while power_fn(hi) < target:
-        lo, hi = hi, hi * 2
-        if hi > n_max:
-            raise ValueError("required sample size is too large")
+        if hi >= n_max:
+            raise _SampleSizeLimit("required sample size is too large")
+        lo, hi = hi, min(hi * 2, n_max)
     while hi - lo > 1:
         mid = (lo + hi) // 2
         if power_fn(mid) >= target:
@@ -141,5 +148,4 @@ def power_factorial(
     if df <= 0:
         raise ValueError("design has no residual degrees of freedom for this model")
     nc = effect * np.sqrt(N) / (2.0 * sigma)
-    tc = stats.t.ppf(1 - alpha / 2, df)
-    return _nct_sf(tc, df, nc) + _nct_cdf(-tc, df, nc)
+    return _t_power(nc, df, alpha)

@@ -85,7 +85,7 @@ R-squared            0.9894
   surface, mixture and optimal designs, and how to augment them.
 - [Analyzing experiments](analysis.md): ANOVA (Types I, II and III), effects,
   models, post-hoc tests, GLMs, mixed models and model selection.
-- [Power and sample size](power.md): closed-form and simulated power.
+- [Power and sample size](power.md) covers analytical power, simulation, budgets and measurement options.
 - [Observational studies](observational.md): propensity scores, matching and
   doubly robust estimation.
 - [Robust design, mixtures and quality](quality.md): Taguchi, Scheffé models,

@@ -12,7 +12,7 @@ explained in the [Everyday experiments guide](../personal.md).
 | [Analysis](analysis.md) | `doe4all.analysis` |
 | [Advanced inference](inference.md) | `doe4all.inference` |
 | [Models and tests](models.md) | `doe4all.glm`, `doe4all.ancova`, `doe4all.mixed`, `doe4all.selection`, `doe4all.posthoc`, `doe4all.nonparametric`, `doe4all.transform` |
-| [Power](power.md) | `doe4all.power`, `doe4all.simulation` |
+| [Power](power.md) | `doe4all.power`, `doe4all.simulation`, `doe4all.economics` |
 | [Observational](observational.md) | `doe4all.observational` |
 | [Quality](quality.md) | `doe4all.robust`, `doe4all.mixture`, `doe4all.msa` |
 | [Plots](plots.md) | `doe4all.plots` |
