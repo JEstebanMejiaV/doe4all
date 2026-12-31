@@ -43,6 +43,7 @@ nav:
       - Joint power sensitivity: sensitivity.md
       - Power for designed experiments: design_power.md
       - Adaptive power simulation: adaptive.md
+      - Measurement system optimization: measurement.md
       - Observational studies: observational.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md
