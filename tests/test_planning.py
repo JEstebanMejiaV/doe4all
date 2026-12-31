@@ -151,7 +151,34 @@ def test_propose_screening_and_curvature_respect_budget():
     assert report.d_efficiency == pytest.approx(1.0)
 
 
-def test_alias_extension_reports_separated_and_remaining_aliases():
+def test_restricted_nested_mixture_and_batch_helpers():
+    partial = d.partially_crossed(
+        {"temperature": [150, 180], "pressure": [10, 20]},
+        [{"temperature": 150}, {"temperature": 180, "pressure": 20}],
+        replicates=2,
+        seed=1,
+    )
+    assert len(partial) == 6
+    assert partial.groupby(["temperature", "pressure"]).size().eq(2).all()
+
+    nested = d.nested_design(
+        {"plant": ["A", "B"]},
+        {"machine": {"A": [1, 2], "B": [3, 4]}},
+        replicates=2,
+        seed=1,
+    )
+    assert len(nested) == 8
+    assert set(nested.loc[nested["plant"] == "A", "machine"]) == {1, 2}
+    assert set(nested.loc[nested["plant"] == "B", "machine"]) == {3, 4}
+
+    mixture = pd.DataFrame({"x1": [1.0, 0.0], "x2": [0.0, 1.0]})
+    crossed = d.mixture_process_design(mixture, {"temperature": [150, 180]}, seed=1)
+    assert len(crossed) == 4
+    assert crossed.groupby("temperature").size().eq(2).all()
+
+    batched = d.assign_batches(crossed, batch_size=2, seed=1)
+    assert batched["batch"].tolist() == [1, 1, 2, 2]
+
     initial = d.fractional_factorial("a b c d=abc")
     report = d.alias_extension(initial, columns=["d"], budget=16)
 

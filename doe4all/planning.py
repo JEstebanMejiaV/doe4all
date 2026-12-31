@@ -22,6 +22,7 @@ from doe4all.design import (
     fractional_factorial,
     full_factorial,
     plackett_burman,
+    split_plot,
 )
 from doe4all.optimal import design_criteria, optimal_design
 
@@ -423,6 +424,27 @@ def propose_designs(
                         formula=formula,
                     )
                 )
+        hard = [name for name, spec in study.factors.items() if spec.hard_to_change]
+        sub = [name for name in factors if name not in hard]
+        if hard and sub:
+            whole = {name: study.factors[name].levels for name in hard}
+            within = {name: study.factors[name].levels for name in sub}
+            whole_runs = int(np.prod([len(x) for x in whole.values()]))
+            sub_runs = int(np.prod([len(x) for x in within.values()]))
+            split_reps = max(1, available_runs // (whole_runs * sub_runs))
+            split = split_plot(whole, within, replicates=split_reps, seed=study.seed)
+            if _design_cost(split, study) <= study.budget:
+                candidates.append(
+                    DesignAlternative(
+                        "balanced split-plot",
+                        split,
+                        "Keeps hard-to-change factors in whole plots and randomizes sub-plot settings within them.",
+                        (
+                            "Whole-plot factors use a separate error stratum in the analysis.",
+                        ),
+                        formula=formula,
+                    )
+                )
         fraction = _fraction_for(study)
         if fraction is not None and len(fraction[0]) * study.run_cost <= study.budget:
             candidates.append(
@@ -662,6 +684,120 @@ def _alias_groups(design: pd.DataFrame, max_order: int) -> list[tuple[str, ...]]
             key = tuple(np.prod([design[name].to_numpy(int) for name in combo], axis=0))
             groups.setdefault(key, []).append(":".join(combo))
     return [tuple(values) for values in groups.values() if len(values) > 1]
+
+
+def partially_crossed(
+    levels: Mapping[str, Sequence[Any]],
+    allowed: Sequence[Mapping[str, Any]],
+    replicates: int = 1,
+    seed: int | None = None,
+) -> pd.DataFrame:
+    """Randomized run sheet for an explicitly allowed partial cross.
+
+    Each mapping in ``allowed`` may specify a complete or partial combination.
+    A row is retained when it matches at least one mapping. This makes
+    combinations prohibited by the process explicit rather than accidental.
+    """
+    check_int("replicates", replicates, 1)
+    base = full_factorial(levels)
+    if not allowed:
+        raise ValueError("allowed must contain at least one combination")
+    mask = pd.Series(False, index=base.index)
+    for combination in allowed:
+        unknown = set(combination) - set(base.columns)
+        if unknown:
+            raise KeyError(sorted(unknown)[0])
+        matches = pd.Series(True, index=base.index)
+        for name, value in combination.items():
+            matches &= base[name].eq(value)
+        mask |= matches
+    selected = base.loc[mask].reset_index(drop=True)
+    if selected.empty:
+        raise ValueError("allowed combinations do not match any factor levels")
+    return _replicate_and_randomize(selected, replicates, seed)
+
+
+def nested_design(
+    parent: Mapping[str, Sequence[Any]],
+    nested: Mapping[str, Mapping[Any, Sequence[Any]]],
+    replicates: int = 1,
+    seed: int | None = None,
+) -> pd.DataFrame:
+    """Generate a balanced design with child levels nested in one parent.
+
+    ``nested`` maps each child factor to a mapping from the sole parent level
+    to the child levels available there. A child level may therefore be reused
+    at different parents without being treated as the same experimental unit.
+    """
+    check_int("replicates", replicates, 1)
+    if len(parent) != 1:
+        raise ValueError("nested_design currently supports exactly one parent factor")
+    if not nested:
+        raise ValueError("nested must contain at least one child factor")
+    parent_name, parent_levels = next(iter(parent.items()))
+    rows: list[dict[str, Any]] = []
+    for parent_level in parent_levels:
+        child_levels: dict[str, Sequence[Any]] = {}
+        for child_name, by_parent in nested.items():
+            if parent_level not in by_parent:
+                raise KeyError(
+                    f"no levels for {child_name!r} at parent {parent_level!r}"
+                )
+            child_levels[child_name] = by_parent[parent_level]
+        child = full_factorial(child_levels)
+        for record in child.to_dict("records"):
+            rows.append({parent_name: parent_level, **record})
+    return _replicate_and_randomize(pd.DataFrame(rows), replicates, seed)
+
+
+def mixture_process_design(
+    mixture: pd.DataFrame,
+    process: Mapping[str, Sequence[Any]],
+    replicates: int = 1,
+    seed: int | None = None,
+) -> pd.DataFrame:
+    """Cross mixture formulations with process-factor settings.
+
+    The mixture table must already satisfy its component constraints. The
+    function checks that rows are numeric and sum to one before crossing them
+    with the process factorial.
+    """
+    check_dataframe("mixture", mixture)
+    check_int("replicates", replicates, 1)
+    if mixture.empty or not all(
+        pd.api.types.is_numeric_dtype(t) for t in mixture.dtypes
+    ):
+        raise ValueError("mixture must be a non-empty numeric DataFrame")
+    if not np.allclose(mixture.sum(axis=1), 1.0):
+        raise ValueError("mixture rows must sum to one")
+    process_design = full_factorial(process)
+    left = mixture.reset_index(drop=True).assign(__key=1)
+    right = process_design.assign(__key=1)
+    crossed = left.merge(right, on="__key", how="inner").drop(columns="__key")
+    return _replicate_and_randomize(crossed, replicates, seed)
+
+
+def assign_batches(
+    design: pd.DataFrame, batch_size: int, seed: int | None = None
+) -> pd.DataFrame:
+    """Attach reproducible batch identifiers to a run sheet.
+
+    Rows are shuffled before batching when ``seed`` is provided. Existing run
+    numbers are replaced with the resulting execution order.
+    """
+    check_dataframe("design", design)
+    check_int("batch_size", batch_size, 1)
+    if "batch" in design.columns:
+        raise ValueError("design already has a 'batch' column")
+    out = design.copy()
+    out = out.iloc[np.random.default_rng(seed).permutation(len(out))].reset_index(
+        drop=True
+    )
+    if "run" in out:
+        out = out.drop(columns="run")
+    out.insert(0, "run", np.arange(1, len(out) + 1))
+    out["batch"] = (np.arange(len(out)) // batch_size) + 1
+    return out
 
 
 def save_design_csv(design: pd.DataFrame, path: str | Path) -> Path:
