@@ -11,7 +11,39 @@ The full `doe4all` package is still available for larger or more technical studi
 - Which of a few two-choice settings changes the result?
 - Did something change between before and after?
 
-## Try it interactively
+## Choose a function
+
+| Your question | Use | Give it |
+| --- | --- | --- |
+| Which options perform better? | `compare_options` | A dictionary such as `{"coffee": [7, 8, 6], "tea": [5, 6, 5]}` |
+| Did a change help the same people or things? | `compare_before_after` | Two lists in matching order |
+| Which combination of two-choice settings works best? | `compare_settings` | One dictionary per trial with a `result` field |
+| How many repetitions should I start with? | `how_many_trials` | A worthwhile difference and typical variation |
+
+All comparison functions need repeated observations. One result per option cannot show
+how much ordinary variation to expect.
+
+## A short workflow
+
+1. Choose one result to measure and keep its units consistent.
+2. Decide what difference would change your decision before collecting data.
+3. Repeat every option under comparable conditions.
+4. Keep paired observations in the same order when using `compare_before_after`.
+5. Read the confidence word together with the estimated difference and its practical size.
+
+`goal="higher"` is the default. Use `goal="lower"` for time, error or cost, or pass a
+numeric target when the best result is close to a particular value:
+
+```python
+from doe4all.personal import compare_options
+
+print(compare_options(
+    {"manual": [12, 10, 11], "automatic": [8, 9, 7]},
+    goal="lower",
+    noticeable_difference=2,
+))
+```
+
 
 Open the [personal quickstart notebook](notebooks/12-personal-quickstart.ipynb) or
 [launch it in Google Colab](https://colab.research.google.com/github/JEstebanMejiaV/doe4all/blob/main/docs/notebooks/12-personal-quickstart.ipynb).
@@ -125,6 +157,15 @@ print(compare_settings(trials))
 
 ## Answer
 
+For example, this call may produce:
+
+```text
+coffee gave the highest results: 7 on average, 1.5 more than tea (5.5). This is
+likely, but not certain: a gap this large would be unusual by luck alone, and a few
+more trials would make it clearer.
+Confidence: likely
+```
+
 Each comparison returns text containing:
 
 - the option or setting that looks better;
@@ -153,6 +194,17 @@ The public functions return only the plain-language answer. If you need full tab
 intervals or methods for a formal report, use the main `doe4all` modules instead.
 
 </details>
+
+## Common mistakes
+
+- Do not compare results measured in different units or with different definitions.
+- Do not put unrelated observations into the same option list.
+- For before-and-after data, never reorder one list without applying the same reorder to
+  the other list.
+- If several settings change in one trial, use `compare_settings` instead of treating
+  each setting as an independent option.
+- A `clear` answer means the data separate the options under this simple analysis. It
+  does not prove that the result will generalize to a different population or situation.
 
 ## What to do next
 
