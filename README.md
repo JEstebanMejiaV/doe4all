@@ -38,15 +38,6 @@ may change before `1.0.0`, and compatibility changes are recorded in the
 The current stable PyPI release is `0.4.0`; restricted-design extensions are being
 prepared for `0.4.1`. The examples below use the conventional alias `import doe4all as doe`.
 
-Verify the installed version with:
-
-```bash
-python -c "import doe4all; print(doe4all.__version__)"
-```
-
-```text
-0.4.0
-```
 
 
 ## Everyday questions in 30 seconds
