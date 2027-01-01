@@ -262,7 +262,7 @@ from doe4all.transform import (
 )
 from doe4all.validation import benchmark_planning, validate_plans
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 __all__ = [
     "BudgetOptimization",
