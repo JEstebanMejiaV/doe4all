@@ -101,7 +101,14 @@ def test_seed_determinism(seed):
         (lambda: doe.randomize([1, 2, 3]), TypeError),
         (lambda: doe.fit(pd.DataFrame({"y": [1.0]}), "y", ""), ValueError),
     ],
-    ids=["factorial-replicates", "lhs-size", "block-size", "sample-alpha", "randomize-input", "fit-formula"],
+    ids=[
+        "factorial-replicates",
+        "lhs-size",
+        "block-size",
+        "sample-alpha",
+        "randomize-input",
+        "fit-formula",
+    ],
 )
 def test_invalid_arguments(call, exc):
     with pytest.raises(exc):
