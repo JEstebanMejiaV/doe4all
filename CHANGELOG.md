@@ -3,7 +3,14 @@
 All notable changes to doe4all are recorded here. The project is alpha software, so
 minor releases may include API changes before `1.0.0`.
 
-## [Unreleased]
+## [0.10.0]
+
+### Added
+
+- Fixed-horizon A/B testing interface with separate planning, assignment, observation,
+  audit and analysis steps.
+- Conversion score intervals, Welch mean comparisons, Holm-adjusted contrast families,
+  SRM checks, A/A diagnostics, guardrails and original-assignment decisions.
 
 ## [0.9.0]
 

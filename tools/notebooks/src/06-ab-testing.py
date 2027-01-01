@@ -338,3 +338,50 @@ fig.tight_layout()
 # 1. Change `lift` to 0.002 and find the sample size that reaches 80 % power.
 # 2. Increase `per_day` or reduce `days` in the peeking experiment. Does peeking still hurt?
 # 3. Add a third device (`"tablet"`) to the data and see how the interaction test changes.
+#
+# ## 6. Use the fixed-horizon A/B interface
+#
+# The same product question can now be represented as a separate protocol. Planning,
+# assignment, audit and analysis are independent steps, and no traffic-distribution
+# service is required. The primary metric keeps the sizing MDE (+0.4 percentage points)
+# separate from the +0.2 point benefit required by the product decision.
+# %%
+ab_metric = doe.MetricSpec(
+    "purchase",
+    kind="conversion",
+    response="outcome",
+    direction="higher",
+    window_days=7,
+    minimum_benefit=0.002,
+)
+ab_plan = doe.plan_ab_test(
+    ["A_control", "B_page", "C_page"],
+    control="A_control",
+    baseline_rate=0.04,
+    minimum_detectable_effect=0.004,
+    power=0.80,
+    alpha=0.05,
+    metrics=[ab_metric],
+    eligible_traffic_per_day=40_000,
+    observation_window_days=7,
+)
+assigned = doe.assign_variants(1_200, plan=ab_plan, seed=2024)
+rates = {"A_control": 0.040, "B_page": 0.044, "C_page": 0.040}
+assigned["outcome"] = [rng.random() < rates[variant] for variant in assigned["variant"]]
+aa_frame = assigned[["variant"]].copy()
+aa_frame["outcome"] = rng.random(len(aa_frame)) < 0.04
+print(ab_plan.sample_size_per_variant, ab_plan.duration_days)
+print(doe.aa_test(aa_frame))
+ab_audit = doe.audit_ab_test(assigned, ab_plan)
+ab_result = doe.analyze_ab_test(assigned, ab_plan, audit=ab_audit)
+print(ab_audit.status)
+print(ab_result.contrasts[["treatment", "estimate", "lower", "upper", "p_adjusted"]])
+print(ab_result.decision, ab_result.recommendation)
+# %% [markdown]
+# This interface makes the closeout checks explicit. The SRM audit compares observed
+# assignment counts with the planned allocation. The analysis uses original assignment,
+# reports absolute conversion differences and score intervals, and adjusts the two
+# control contrasts with Holm. To claim that B beats C, add that contrast to
+# `prespecified_contrasts` before the test. Segment cuts remain exploratory unless they
+# are included in the plan. A real launch should also record exposure, outcome windows,
+# pending users and crossovers as separate columns.

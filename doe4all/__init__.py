@@ -1,6 +1,32 @@
 """doe4all: design and analysis of experiments and observational studies."""
 
 from doe4all._format import summary
+from doe4all.ab import (
+    ABAnalysis,
+    ABAudit,
+    ABIssue,
+    ABPlan,
+    ABResult,
+    ABSpec,
+    ABTestSpec,
+    GuardrailMetric,
+    MetricSpec,
+    aa_test,
+    analyze,
+    analyze_ab_test,
+    assign,
+    assign_variants,
+    attach_exposure,
+    attach_outcomes,
+    audit,
+    audit_ab_test,
+    import_assignment,
+    plan_ab_test,
+    plan_test,
+    record_exposure,
+    record_outcomes,
+    run_aa_test,
+)
 from doe4all.adaptive import (
     SimulationCheck,
     StudyOutcome,
@@ -236,7 +262,7 @@ from doe4all.transform import (
 )
 from doe4all.validation import benchmark_planning, validate_plans
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 __all__ = [
     "BudgetOptimization",
@@ -462,5 +488,29 @@ __all__ = [
     "build_report",
     "create_report",
     "export_report",
+    "MetricSpec",
+    "GuardrailMetric",
+    "ABTestSpec",
+    "ABSpec",
+    "ABPlan",
+    "ABIssue",
+    "ABAudit",
+    "ABAnalysis",
+    "ABResult",
+    "plan_ab_test",
+    "plan_test",
+    "assign_variants",
+    "assign",
+    "import_assignment",
+    "record_exposure",
+    "record_outcomes",
+    "attach_exposure",
+    "attach_outcomes",
+    "audit_ab_test",
+    "audit",
+    "analyze_ab_test",
+    "analyze",
+    "aa_test",
+    "run_aa_test",
     "summary",
 ]

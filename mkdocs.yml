@@ -54,6 +54,7 @@ nav:
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md
       - Reports and data: reports.md
+      - Fixed-horizon A/B tests: ab.md
   - Case studies:
       - notebooks/index.md
       - 1. Process optimization: notebooks/01-process-optimization.ipynb
@@ -83,4 +84,5 @@ nav:
       - Quality: api/quality.md
       - Plots: api/plots.md
       - Reports: api/report.md
+      - A/B tests: api/ab.md
   - Development: development.md
