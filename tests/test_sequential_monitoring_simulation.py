@@ -49,8 +49,12 @@ def test_stored_aa_reference_rates_include_monte_carlo_uncertainty():
     assert result.naive_peeking_interval[0] < result.naive_peeking_rate
     assert result.naive_peeking_rate < result.naive_peeking_interval[1]
     assert result.naive_peeking_rate > result.fixed_closeout_rate
-    assert result.naive_peeking_false_positives == round(result.naive_peeking_rate * result.n_simulations)
-    assert result.fixed_closeout_false_positives == round(result.fixed_closeout_rate * result.n_simulations)
+    assert result.naive_peeking_false_positives == round(
+        result.naive_peeking_rate * result.n_simulations
+    )
+    assert result.fixed_closeout_false_positives == round(
+        result.fixed_closeout_rate * result.n_simulations
+    )
 
 
 def test_aa_compatibility_names_and_comparison_share_one_simulation():
