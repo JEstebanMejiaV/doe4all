@@ -5,7 +5,7 @@
 # | --- | --- |
 # | **Industry** | E-commerce, product analytics |
 # | **Question** | Do two new checkout pages convert better than the current one, and for whom? |
-# | **Methods** | Power by simulation, binomial GLM, multiple-comparison correction, interaction (heterogeneous effect) test, sequential-peeking demonstration |
+# | **Methods** | Power by simulation, binomial GLM, multiple-comparison correction, interaction (heterogeneous effect) test, fixed-horizon A/B analysis, precision adjustment, scheduled monitoring and Bayesian decision-making |
 # | **Library functions** | `simulate_power`, `glm`, `adjust_pvalues`, `compare_glm` |
 #
 # ## Question
@@ -385,3 +385,316 @@ print(ab_result.decision, ab_result.recommendation)
 # `prespecified_contrasts` before the test. Segment cuts remain exploratory unless they
 # are included in the plan. A real launch should also record exposure, outcome windows,
 # pending users and crossovers as separate columns.
+
+# %% [markdown]
+# ## 7. Precision adjustment with pre-treatment history
+#
+# A valid pre-treatment measurement can reduce noise without changing the original
+# assignment comparison. The adjustment is optional: it must not be used to rescue a
+# post-treatment variable, and it should report the observed variance change rather than
+# promise an improvement. These three small cases use the same assignment and outcome
+# structure as the reference tests: history is informative, irrelevant, or missing for
+# one unit in each arm.
+
+# %%
+def precision_case(kind):
+    history = np.tile(np.array([-3.0, -1.0, 1.0, 3.0]), 3)
+    residual = np.tile(np.array([0.0, 1.0, -1.0, 0.0]), 3)
+    if kind == "informative":
+        control_outcome = 0.75 * history + residual
+        treatment_outcome = control_outcome + 2.0
+    elif kind == "irrelevant":
+        outcome = np.tile(np.array([0.0, 1.0, 1.0, 0.0]), 3)
+        control_outcome = outcome
+        treatment_outcome = outcome + 2.0
+    elif kind == "missing":
+        control_outcome = 0.75 * history + residual
+        treatment_outcome = control_outcome + 2.0
+    else:
+        raise ValueError(f"unknown precision case: {kind}")
+
+    frame = pd.DataFrame(
+        {
+            "unit_id": [f"control-{i}" for i in range(12)]
+            + [f"new-{i}" for i in range(12)],
+            "variant": ["control"] * 12 + ["new"] * 12,
+            "history": np.concatenate([history, history]),
+            "outcome": np.concatenate([control_outcome, treatment_outcome]),
+        }
+    )
+    if kind == "missing":
+        frame.loc[[0, 12], "history"] = np.nan
+    return frame
+
+
+precision_results = {}
+precision_rows = []
+for case_name in ["informative", "irrelevant", "missing"]:
+    result = doe.precision_adjust(
+        precision_case(case_name),
+        response="outcome",
+        treatment="variant",
+        history="history",
+        unit="unit_id",
+        missing="exclude",
+    )
+    precision_results[case_name] = result
+    effect = result.effects.iloc[0]
+    precision_rows.append(
+        {
+            "case": case_name,
+            "correlation": result.correlation,
+            "raw effect": effect["raw_effect"],
+            "adjusted effect": effect["adjusted_effect"],
+            "raw interval covers 2": effect["raw_lower"] <= 2 <= effect["raw_upper"],
+            "adjusted interval covers 2": effect["adjusted_lower"] <= 2 <= effect["adjusted_upper"],
+            "raw variance": effect["raw_variance"],
+            "adjusted variance": effect["adjusted_variance"],
+            "variance ratio": effect["observed_variance_ratio"],
+            "missing history units": int(result.missing_counts["missing_history_units"].sum()),
+            "variance reduction observed": bool(effect["variance_reduction_observed"]),
+            "status": result.status,
+        }
+    )
+precision_summary = pd.DataFrame(precision_rows).set_index("case")
+precision_summary.round(4)
+
+# %% [markdown]
+# The raw and adjusted effects remain the same two-unit assignment contrast. Informative
+# history reduces the observed variance in this constructed example; irrelevant history
+# does not, and the result says so. Missing history is counted by variant and excluded
+# from the adjusted estimate instead of being imputed. The interval-coverage columns
+# check the known effect of two units.
+
+# %%
+post_treatment = precision_case("informative").assign(
+    assigned_at=pd.Timestamp("2024-01-01"),
+    history_at=pd.Timestamp("2024-01-02"),
+)
+try:
+    doe.precision_adjust(
+        post_treatment,
+        response="outcome",
+        treatment="variant",
+        history="history",
+        unit="unit_id",
+        history_time_columns={"history": "history_at"},
+        assignment_time_column="assigned_at",
+        metric_name="outcome",
+    )
+except doe.PostTreatmentCovariateError as error:
+    print("Rejected post-treatment history:", error)
+
+# %% [markdown]
+# ## 8. Planned monitoring at scheduled looks
+#
+# A sequential test may inspect results only at its declared information fractions. The
+# plan below has looks at 50%, 75% and 100% of a maximum of 1,000 assignment units. Its
+# cumulative alpha spending and O'Brien--Fleming-type boundaries are fixed before data
+# review. The final look remains a closeout, not a license to add unscheduled queries.
+
+# %%
+monitoring_protocol = doe.SequentialProtocol(
+    variants=("control", "new"),
+    control="control",
+    allocation={"control": 0.5, "new": 0.5},
+    assignment_unit="unit_id",
+    analysis_unit="unit_id",
+    option="monitoring",
+    review_schedule=(0.50, 0.75, 1.00),
+    primary_metric=doe.MetricSpec(
+        "conversion", kind="conversion", response="converted", minimum_benefit=0.002
+    ),
+)
+monitoring_plan = doe.plan_monitoring(
+    monitoring_protocol,
+    maximum_sample_size=1_000,
+)
+monitoring_plan_table = pd.DataFrame(
+    {
+        "information fraction": monitoring_plan.review_schedule,
+        "target units": monitoring_plan.sample_sizes,
+        "cumulative alpha": monitoring_plan.alpha_spending,
+        "boundary": monitoring_plan.boundaries,
+    }
+)
+monitoring_plan_table.round(6)
+
+# %%
+boundary_audit = doe.check_monitoring_boundaries(monitoring_plan)
+print(
+    "Independent boundary check:",
+    boundary_audit.matches,
+    "maximum absolute difference:",
+    boundary_audit.max_absolute_difference,
+)
+try:
+    monitoring_plan.validate_look(0.60)
+except ValueError as error:
+    print("Rejected unscheduled confirmatory look:", error)
+
+# %%
+# A zero-rate cumulative table makes the state transitions easy to inspect: no look
+# crosses a benefit or harm boundary, so the planned final look completes the test.
+monitoring_data = pd.DataFrame(
+    {
+        "unit_id": [f"monitor-{i:04d}" for i in range(1_001)],
+        "variant": np.tile(["control", "new"], 501)[:1_001],
+        "converted": np.zeros(1_001, dtype=int),
+    }
+)
+first_look = doe.update_monitoring(
+    monitoring_plan, monitoring_data, information_fraction=0.50
+)
+saved_state = doe.MonitoringState.from_json(first_look.state.to_json())
+second_look = doe.update_monitoring(
+    monitoring_plan,
+    monitoring_data,
+    information_fraction=0.75,
+    state=saved_state,
+)
+final_look = doe.update_monitoring(
+    monitoring_plan,
+    monitoring_data,
+    information_fraction=1.00,
+    state=second_look.state,
+)
+monitoring_looks = pd.DataFrame(
+    [
+        {
+            "look": result.information_fraction,
+            "sample size": result.sample_size,
+            "estimate": result.estimate,
+            "boundary": result.boundary,
+            "boundary crossed": result.boundary_crossed,
+            "decision": result.decision,
+            "stopping time": result.stopping_time,
+        }
+        for result in [first_look, second_look, final_look]
+    ]
+)
+monitoring_looks.round(6)
+
+# %% [markdown]
+# The saved state preserves the schedule, alpha spending, boundary history and accepted
+# looks when resumed. In production, the outcomes would be cumulative assignment-unit
+# records rather than this all-zero demonstration. The result still records the
+# stopping-compatible interval at every accepted look.
+
+# %%
+aa_reference = doe.simulate_aa_monitoring()
+aa_reference_table = pd.DataFrame(
+    {
+        "rule": ["one final query", "naive first-significant peek"],
+        "false-positive rate": [
+            aa_reference.fixed_closeout_rate,
+            aa_reference.naive_peeking_rate,
+        ],
+        "simulation SE": [
+            aa_reference.fixed_closeout_standard_error,
+            aa_reference.naive_peeking_standard_error,
+        ],
+        "95% simulation interval": [
+            aa_reference.fixed_closeout_interval,
+            aa_reference.naive_peeking_interval,
+        ],
+    }
+)
+assert aa_reference.fixed_closeout_rate == 0.047
+assert aa_reference.naive_peeking_rate == 0.224
+aa_reference_table.round(6)
+
+# %% [markdown]
+# The stored A/A reference remains 4.7% for one final query and 22.4% for the invalid
+# first-significant stopping rule. The intervals and standard errors describe Monte
+# Carlo uncertainty, not uncertainty from a single experiment. The large gap is why
+# scheduled boundaries are required for a confirmatory monitoring claim.
+
+# %% [markdown]
+# ## 9. Bayesian conversion decisions
+#
+# A beta-binomial analysis states a different quantity from a p-value: the posterior
+# probability that the new page beats the control by at least the practical threshold.
+# Priors, observed assignment-unit successes and trials, credible intervals, expected
+# losses and the decision rule are explicit. Changing the prior changes the sensitivity
+# table only; it does not rewrite the observed counts.
+
+# %%
+def conversion_case(control_successes, control_trials, new_successes, new_trials):
+    rows = []
+    for variant, successes, trials in [
+        ("control", control_successes, control_trials),
+        ("new", new_successes, new_trials),
+    ]:
+        rows.extend(
+            {
+                "unit_id": f"{variant}-{i}",
+                "variant": variant,
+                "converted": int(i < successes),
+            }
+            for i in range(trials)
+        )
+    return pd.DataFrame(rows)
+
+
+bayesian_protocol = doe.SequentialProtocol(
+    variants=("control", "new"),
+    control="control",
+    allocation={"control": 0.5, "new": 0.5},
+    assignment_unit="unit_id",
+    analysis_unit="unit_id",
+    option="bayesian",
+    primary_metric=doe.MetricSpec(
+        "conversion", kind="conversion", response="converted", minimum_benefit=0.05
+    ),
+)
+bayesian_cases = {
+    "null": (8, 20, 8, 20),
+    "small effect": (8, 20, 9, 20),
+    "extreme rates": (0, 20, 20, 20),
+}
+bayesian_results = {}
+bayesian_rows = []
+for case_name, counts in bayesian_cases.items():
+    result = doe.bayesian_decision(
+        conversion_case(*counts),
+        response="converted",
+        variant="variant",
+        control="control",
+        priors={"control": (1.0, 1.0), "new": (1.0, 1.0)},
+        threshold=0.05,
+        losses={"false_positive": 2.0, "false_negative": 3.0},
+        unit="unit_id",
+        protocol=bayesian_protocol,
+        prior_sensitivity=[{"control": (2.0, 2.0), "new": (2.0, 2.0)}],
+    )
+    bayesian_results[case_name] = result
+    contrast_interval = result.contrast_credible_intervals[("new", "control")]
+    bayesian_rows.append(
+        {
+            "case": case_name,
+            "control successes/trials": f"{result.observed_successes['control']}/{result.observed_trials['control']}",
+            "new successes/trials": f"{result.observed_successes['new']}/{result.observed_trials['new']}",
+            "P(new-control > 0.05)": result.posterior_probability["new"],
+            "contrast 95% interval": contrast_interval,
+            "expected loss: control": result.expected_losses["control"],
+            "expected loss: new": result.expected_losses["new"],
+            "decision": result.decision,
+            "sensitivity rows": len(result.sensitivity),
+        }
+    )
+bayesian_summary = pd.DataFrame(bayesian_rows).set_index("case")
+bayesian_summary.round(6)
+
+# %%
+null_sensitivity = bayesian_results["null"].sensitivity[
+    ["scenario", "threshold", "decision", "posterior_probability_new", "expected_loss_new"]
+]
+null_sensitivity
+
+# %% [markdown]
+# The null and small-effect cases retain finite posterior probabilities, intervals and
+# losses even when the practical benefit is not clear. The extreme-rate case also stays
+# finite and selects the new page under the declared losses. Both priors appear in the
+# sensitivity table while the assignment-unit counts remain 8/20 versus 8/20 for the
+# null case. This is a decision analysis, not an uncalibrated Bayesian stopping rule.

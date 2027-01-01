@@ -19,6 +19,7 @@ explained in the [Everyday experiments guide](../personal.md).
 | [Plots](plots.md) | `doe4all.plots` |
 | [Reports](report.md) | `doe4all.report` |
 | [A/B tests](ab.md) | `doe4all.ab` |
+| [Sequential and Bayesian experimentation](sequential.md) | `doe4all.sequential` |
 | [Data cases](../reports.md#reproducible-cases) | `doe4all.data` |
 
 ## Printing results
