@@ -587,6 +587,8 @@ def simulate_adoption(
         mid[drop < 0.1] = np.nan
         y[drop < 0.2] = np.nan
     return pd.DataFrame({"experience": x, "adopted": d, "week_2": mid, "output": y})
+
+
 # Staggered-adoption DiD lives in its own module, with aliases here for users
 # who already import observational-study methods from this module.
 from doe4all.causal import (  # noqa: E402

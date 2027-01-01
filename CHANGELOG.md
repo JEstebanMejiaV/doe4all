@@ -5,6 +5,15 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Added
+
+- Staggered-adoption difference-in-differences for permanent treatment panels.
+- Unit-period validation, first-adoption cohorts, not-yet-treated and never-treated controls,
+  cluster-aware uncertainty, event-time aggregation and placebo periods.
+- Causal-inference documentation and tests for the 2x2 reduction and invalid comparison groups.
+
 ## [0.8.0]
 
 ### Added
