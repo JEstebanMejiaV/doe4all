@@ -24,7 +24,7 @@ flow; Case 13 shows reproducible reports and four export formats.
 | 4 | [Formulating a cream](04-formulation-mixture.ipynb) | Mixture designs, pseudo-components, Scheffé models, ternary maps, multi-response search |
 | 5 | [Gauge and process capability](05-measurement-and-capability.ipynb) | Gauge R&R, ndc, Cp and Cpk, control chart, separating gauge from process |
 | 6 | [An online A/B test](06-ab-testing.ipynb) | Power by simulation, binomial GLM, multiple comparisons, segment effects, the cost of peeking |
-| 7 | [Effects without randomizing](07-observational-study.ipynb) | Propensity scores, balance, overlap, matching, IPW and AIPW, bootstrap, difference-in-differences |
+| 7 | [Effects without randomizing](07-observational-study.ipynb) | Voluntary adoption, support, ATE and ATT, matching, IPW, cross-fitted AIPW, losses, hidden confounding and difference-in-differences |
 | 8 | [Defect counts and repair times](08-counts-and-times.ipynb) | Poisson with exposure, overdispersion, quasi-Poisson, gamma regression |
 | 9 | [A multicenter trial](09-multicenter-trial.ipynb) | Sample size, ANCOVA, slope homogeneity, adjusted means, mixed model with clinics |
 | 10 | [Experimenting in stages](10-sequential-experimentation.ipynb) | Fold-over, model search, reusing prior runs, comparing prediction variance on a common grid |

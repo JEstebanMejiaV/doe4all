@@ -4,8 +4,8 @@
 # | | |
 # | --- | --- |
 # | **Industry** | Healthcare operations, public policy, retail analytics |
-# | **Question** | Did a nurse follow-up program reduce 30-day readmissions? Did a price cut raise sales? |
-# | **Methods** | Propensity scores, covariate balance, overlap, IPW, stratification, matching, AIPW, bootstrap intervals, difference-in-differences |
+# | **Question** | Who can be compared after voluntary tool adoption? Did follow-up change readmissions or a price cut change sales? |
+# | **Methods** | Target trial, propensity scores, balance, overlap, ATE and ATT weighting, matching, cross-fitted AIPW, bootstrap, difference-in-differences and sensitivity to missing outcomes |
 # | **Library functions** | `propensity_scores`, `balance_table`, `ate_ipw`, `ate_stratified`, `ate_aipw`, `match_nearest`, `bootstrap_ci`, `diff_in_diff` |
 #
 # ## Question
@@ -148,7 +148,7 @@ fig.tight_layout()
 before = doe.balance_table(patients, program)
 bounded = np.clip(ps, 0.01, 0.99)  # same limits as ate_ipw and ate_aipw
 weights = np.where(program == 1, 1 / bounded, 1 / (1 - bounded))
-after = doe.balance_table(patients, program, weights)
+after = doe.balance_table(patients, program, weights, fixed_denominator=True)
 pd.concat({"unadjusted": before["smd"], "weighted": after["smd"]}, axis=1)
 
 # %%
@@ -190,11 +190,11 @@ estimates = pd.Series(
         "naive": naive,
         "IPW": doe.ate_ipw(readmitted, program, ps),
         "stratified": doe.ate_stratified(readmitted, program, ps, n_strata=10),
-        "matched": matched,
         "AIPW": doe.ate_aipw(readmitted, patients, program, ps),
     },
     name="estimated effect",
 )
+print(f"Separate ATT among {len(pairs)} retained enrollees = {matched:+.3f}")
 estimates.round(3).to_frame()
 
 # %% [markdown]
@@ -343,6 +343,120 @@ print(f"effect of the price cut: {did_fit.coefficients.loc['treated', 'estimate'
 # %% [markdown]
 # The interval is comfortably above zero and contains the true effect of 6.
 #
+# ## 6. Voluntary tool adoption
+#
+# A team is considering making a tool available to everyone. Half of eligible
+# users have high experience. Eight in ten experienced users adopt, compared
+# with two in ten beginners. The gains are six and two units respectively.
+# The population ATE is 0.5 × 6 + 0.5 × 2 = **4**. Bayes' rule gives a share
+# of experienced users among adopters of 0.8, so the ATT is **5.2**.
+#
+# Eligibility, adoption and follow-up start on the same day. Conditioning on
+# week-two output would use information produced after the decision.
+
+# %%
+from dataclasses import replace
+
+protocol = doe.TargetTrial(
+    eligibility="Active users eligible to adopt on launch day",
+    baseline="2026-01-01", assignment="Voluntary adoption at launch",
+    treatment="adopted", intervention="Adopt at launch", alternative="Wait four weeks",
+    covariates=("experience",), post_treatment=("week_2",),
+    follow_up="week 4", outcome="output", losses="Output unavailable at a visit",
+    contrast="ATE",
+)
+users = doe.simulate_adoption(1000, seed=807)
+study = doe.observational_report(users, protocol, seed=42, n_folds=5, threshold=3.5)
+print(study.overlap.to_string(index=False))
+print(study.diagnostics.to_string(index=False))
+print(study.balance.to_string(index=False))
+study.plot("IPW")
+plt.show()
+
+# %% [markdown]
+# **Who contributes?** The same two scores occur in both groups. Many adopters
+# can select the same control because ties go to the first control in input order.
+# Even perfect mean balance can leave an effective control sample close to one.
+# Check the reuse counts before interpreting any matching estimate.
+
+# %%
+adopters = doe.observational_report(users, replace(protocol, contrast="ATT"), seed=42)
+cols = ["method", "population", "estimate", "lower", "upper"]
+print(study.effects[cols].to_string(index=False))
+print(adopters.effects[cols].to_string(index=False))
+print(adopters.matching.to_string(index=False))
+print(adopters.pairs.head().to_string(index=False))
+
+# %% [markdown]
+# Matching is reported separately. The ordinary bootstrap does not provide
+# reliable fixed-neighbor intervals in general. With only two distinct scores
+# even a very narrow caliper still yields ties. In the hospital data above the
+# same choice of threshold excluded some enrollees.
+#
+# ### Lack of support and hidden motivation
+#
+# If every experienced user adopts and every beginner waits, the original
+# comparison cannot be identified. Neither capping weights nor a fitted outcome
+# curve can supply an observed counterfactual group. In a separate scenario,
+# hidden motivation raises output by four and increases adoption probability
+# by 0.15 above the stratum average. A user without motivation is 0.15 below it.
+# Motivation is initially equally prevalent in both experience groups.
+# Within each experience stratum its treated-minus-control prevalence gap
+# is 0.46875. This predicts an upward bias of 4 × 0.46875 = 1.875.
+
+# %%
+unsupported = doe.observational_report(
+    doe.simulate_adoption(scenario="no_support", seed=807), protocol
+)
+assert unsupported.effects.empty
+print(unsupported.status, unsupported.notes)
+hidden_study = doe.observational_report(
+    doe.simulate_adoption(scenario="hidden", seed=807), protocol, threshold=5,
+    hidden=[(.734375, .265625, 4), (.9, .1, 9)], trim=[.05, .25], weight_caps=[2, 5],
+)
+print(hidden_study.effects[cols].to_string(index=False))
+print(hidden_study.sensitivity.to_string(index=False))
+
+# %% [markdown]
+# The first prevalence pair describes the equally standardized ATE population.
+# The second is a stress test. Review the decision at five units and check
+# whether even the sign can change. Capping a weight preserves the person.
+# Removing a score tail changes the question.
+#
+# ### Missing outcomes and the decision
+#
+# We count unavailable measurements at each visit. The reference fills missing
+# values from a baseline regression in each group. Next, suppose missing
+# adopters produced six fewer units than predicted, or missing controls
+# produced six more. These are assumptions about unseen output. No automatic
+# interval is attached to single imputation.
+
+# %%
+loss_report = doe.observational_report(
+    doe.simulate_adoption(scenario="missing", seed=807), protocol,
+    visits={"week 2": "week_2"}, threshold=3.5,
+    missing_deltas=[(-6, 0), (0, 6), (-25, 0)],
+)
+print(loss_report.losses.to_string(index=False))
+print(loss_report.missing.to_string(index=False))
+assert loss_report.missing.decision_changed.any()
+
+# %% [markdown]
+# ### Repeated sampling
+#
+# In 10,000 independent cohorts of 1,000 users per scenario, experience
+# was drawn with probability one half. The simulation used seed 807 and
+# two folds. With overlap, mean IPW estimates were 3.998 for ATE and
+# 5.199 for ATT. Cross-fitted AIPW averaged 3.998. The respective 95%
+# coverages were 94.71%, 94.90% and 94.67%. With motivation hidden,
+# coverage was zero for all three. The no-support rule stopped every
+# attempt in that scenario. The missing-data simulation uses complete
+# cases under independent loss, separately from the stress tests above.
+#
+# The [validation table](../observational-validation.csv) records bias,
+# coverage and effective sample size by arm. Regenerate it with
+# `python -m tools.validate_observational --workers 4` from the repository.
+#
 # ## Pitfalls to avoid
 #
 # - **Comparing groups without adjusting.** The naive estimate had the wrong sign.
@@ -370,3 +484,8 @@ print(f"effect of the price cut: {did_fit.coefficients.loc['treated', 'estimate'
 # 2. Remove `caliper=0.02` from `match_nearest`: how many pairs now have poor matches?
 # 3. Make the treated stores' trend steeper (add `0.2 * week * treated`) and rerun the
 #    parallel-trends check.
+#
+# A causal reading still requires consistency, no residual confounding under
+# the adjustment and positivity. Observable balance alone cannot establish
+# these conditions. See [Hernán and Robins](https://miguelhernan.org/whatifbook)
+# for a deeper treatment.
