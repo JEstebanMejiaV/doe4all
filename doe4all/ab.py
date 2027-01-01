@@ -829,10 +829,14 @@ def audit_ab_test(
         )
     crossovers = pd.DataFrame()
     if "exposure_variant" in assignment:
-        crossover_mask = (
-            assignment["exposure_variant"].notna()
-            & assignment["variant"].notna()
-            & assignment["exposure_variant"].ne(assignment["variant"]).fillna(False)
+        exposure_values = assignment["exposure_variant"].to_numpy(object)
+        assigned_values = assignment["variant"].to_numpy(object)
+        crossover_mask = np.array(
+            [
+                bool(pd.notna(exposure) and pd.notna(assigned) and exposure != assigned)
+                for exposure, assigned in zip(exposure_values, assigned_values)
+            ],
+            dtype=bool,
         )
         crossovers = assignment.loc[crossover_mask].copy()
         if not crossovers.empty:
