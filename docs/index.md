@@ -88,6 +88,8 @@ R-squared            0.9894
 - [Power and sample size](power.md) covers analytical power, simulation, budgets and measurement options.
 - [Observational studies](observational.md) covers comparability, ATE and ATT,
   matching, uncertainty, hidden confounding and missing outcomes.
+- [Advanced causal inference](causal.md): validate panels, estimate staggered-adoption
+  effects, inspect event time and test placebo periods.
 - [Robust design, mixtures and quality](quality.md): Taguchi, Scheffé models,
   gauge R&R and capability.
 

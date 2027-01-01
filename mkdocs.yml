@@ -50,6 +50,7 @@ nav:
       - Planning validation and benchmarks: validation.md
       - Observational studies: observational.md
       - Voluntary adoption report: examples/adoption-report.md
+      - Staggered-adoption DiD: causal.md
       - Robust design, mixtures and quality: quality.md
       - Plots: plots.md
       - Reports and data: reports.md
@@ -78,6 +79,7 @@ nav:
       - Models and tests: api/models.md
       - Power: api/power.md
       - Observational: api/observational.md
+      - Causal inference: api/causal.md
       - Quality: api/quality.md
       - Plots: api/plots.md
       - Reports: api/report.md
