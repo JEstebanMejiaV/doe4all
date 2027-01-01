@@ -13,11 +13,7 @@ from scipy import stats
 from doe4all import _linmodel
 from doe4all._formula import ModelSpec
 from doe4all._validate import check_dataframe, check_open_unit, require_columns
-from doe4all.analysis import (
-    FitResult,
-    anova,
-    effect_sizes,
-)
+from doe4all.analysis import FitResult, anova, effect_sizes
 from doe4all.analysis import fit as _fit
 from doe4all.analysis import predict as _predict
 from doe4all.ancova import adjusted_means, ancova

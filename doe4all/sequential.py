@@ -28,10 +28,7 @@ from scipy.special import betainc, betaincc
 from scipy.stats import beta as beta_distribution
 
 from doe4all.ab import ABPlan, ABTestSpec, GuardrailMetric, MetricSpec
-from doe4all.analysis import (
-    RSMResult,
-    Target,
-)
+from doe4all.analysis import RSMResult, Target
 from doe4all.analysis import desirability as _fit_desirability
 from doe4all.analysis import lack_of_fit as _fit_lack_of_fit
 from doe4all.analysis import predict as _fit_predict

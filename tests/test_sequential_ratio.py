@@ -1,11 +1,7 @@
 import pandas as pd
 import pytest
 
-from doe4all.sequential import (
-    RatioMetricResult,
-    RatioMetricSpec,
-    analyze_ratio_metric,
-)
+from doe4all.sequential import RatioMetricResult, RatioMetricSpec, analyze_ratio_metric
 
 
 @pytest.fixture
