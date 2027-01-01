@@ -55,6 +55,8 @@ nav:
       - Plots: plots.md
       - Reports and data: reports.md
       - Fixed-horizon A/B tests: ab.md
+      - Sequential and Bayesian experimentation: sequential.md
+      - Decision-rule examples: examples/decision-rules.md
   - Case studies:
       - notebooks/index.md
       - 1. Process optimization: notebooks/01-process-optimization.ipynb
@@ -85,4 +87,5 @@ nav:
       - Plots: api/plots.md
       - Reports: api/report.md
       - A/B tests: api/ab.md
+      - Sequential and Bayesian experimentation: api/sequential.md
   - Development: development.md

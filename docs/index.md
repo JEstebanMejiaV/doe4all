@@ -83,6 +83,11 @@ R-squared            0.9894
   independent exporters and documented reproducible case data.
 - [Fixed-horizon A/B tests](ab.md): plan variants and metrics, assign locally, audit SRM
   and losses, estimate original-assignment effects and decide with guardrails.
+- [Sequential and Bayesian experimentation](sequential.md): adjust for valid history,
+  monitor only at planned looks, compare posterior practical benefit with expected loss,
+  and report adopt, reject, inconclusive or review-data decisions.
+- [Decision-rule examples](examples/decision-rules.md): combine primary evidence,
+  guardrails, data-quality blockers and exploratory metrics.
 - [Designing experiments](design.md): factorial, screening, blocked, response
   surface, mixture and optimal designs, and how to augment them.
 - [Analyzing experiments](analysis.md): ANOVA (Types I, II and III), effects,

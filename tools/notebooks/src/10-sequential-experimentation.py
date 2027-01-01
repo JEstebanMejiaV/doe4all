@@ -5,8 +5,8 @@
 # | --- | --- |
 # | **Industry** | Semiconductor manufacturing, any process with many settings and expensive runs |
 # | **Question** | Which of seven tool settings drive the etch rate, and where is the best operating point? |
-# | **Methods** | Resolution III screening, fold-over, stepwise model search, response surface from an existing design, optimal augmentation |
-# | **Library functions** | `fractional_factorial`, `alias_structure`, `foldover`, `select_model`, `add_axial_points`, `augment_d_optimal`, `design_criteria`, `fds_curve`, `fit`, `predict_interval` |
+# | **Methods** | Resolution III screening, fold-over, stepwise model search, response surface from an existing design, optimal augmentation, append-only stage history and randomized confirmation |
+# | **Library functions** | `fractional_factorial`, `alias_structure`, `foldover`, `select_model`, `add_axial_points`, `augment_d_optimal`, `design_criteria`, `fds_curve`, `fit`, `predict_interval`, `open_stage_history`, `record_stage_run`, `analyze_stage`, `confirm_candidate` |
 #
 # ## Question
 #
@@ -308,6 +308,243 @@ fig.tight_layout()
 # Run independent confirmation wafers at that combination alongside a reference
 # setting on the same day. This also helps distinguish curvature from tool drift.
 #
+# ## The 0.11 staged record: pause before confirmation
+#
+# The response-surface extension keeps a compact, append-only `StageHistory`. This
+# record is separate from the exploratory fit and preserves the four retained corner
+# responses, four axial measurements, three center replicates, and six reserved
+# confirmation runs.
+
+#
+# This 17-run plan has three useful states. Executed and corrected responses support
+# the surface model. Proposed confirmation runs describe the next budget without
+# contributing outcomes. A continuation proposal explains which uncertainty each
+# action reduces. The same object can be serialized for an audit or handed to the next
+# shift without rebuilding the run list from a fitted model.
+
+# %%
+from doe4all.sequential import (
+    analyze_stage,
+    confirm_candidate,
+    correct_stage_value,
+    open_stage_history,
+    propose_next_stage,
+    record_stage_run,
+)
+
+stage_history = open_stage_history()
+
+# Four retained corners, four axial points, and three center replicates are executed.
+# The small deterministic perturbations represent measurement noise while keeping this
+# case reproducible when the notebook is rebuilt.
+executed_settings = [
+    ("corner-1", -1.0, -1.0, 446.0),
+    ("corner-2", -1.0, 1.0, 378.0),
+    ("corner-3", 1.0, -1.0, 514.0),
+    ("corner-4", 1.0, 1.0, 430.0),
+    ("axial-1", -1.0, 0.0, 420.0),
+    ("axial-2", 1.0, 0.0, 487.0),
+    ("axial-3", 0.0, -1.0, 466.0),
+    ("axial-4", 0.0, 1.0, 397.0),
+    ("center-1", 0.0, 0.0, 425.0),
+    ("center-2", 0.0, 0.0, 427.0),
+    ("center-3", 0.0, 0.0, 424.0),
+]
+for run_id, power, pressure, response in executed_settings:
+    stage_history = record_stage_run(
+        stage_history,
+        {
+            "run_id": run_id,
+            "stage": "response-surface exploration",
+            "date": "2026-01-15",
+            "block": "batch-1",
+            "conditions": {"power": power, "pressure": pressure},
+            "response": {"etch": response},
+            "status": "executed",
+            "cost": 1.0,
+        },
+    )
+
+# Reserve three candidate and three reference confirmations. Their response is absent
+# until the randomized confirmation runs are actually executed.
+for run_id, power, pressure, arm in [
+    ("confirm-candidate-1", 1.0, -1.0, "candidate"),
+    ("confirm-candidate-2", 1.0, -1.0, "candidate"),
+    ("confirm-candidate-3", 1.0, -1.0, "candidate"),
+    ("confirm-reference-1", 0.0, 0.0, "reference"),
+    ("confirm-reference-2", 0.0, 0.0, "reference"),
+    ("confirm-reference-3", 0.0, 0.0, "reference"),
+]:
+    stage_history = record_stage_run(
+        stage_history,
+        {
+            "run_id": run_id,
+            "stage": "confirmation",
+            "date": "2026-01-16",
+            "block": "batch-2",
+            "conditions": {"power": power, "pressure": pressure, "arm": arm},
+            "response": None,
+            "status": "proposed",
+            "cost": 1.0,
+        },
+    )
+
+assert len(stage_history.current_runs) == 17
+assert len(stage_history.to_frame().query("status == 'executed'")) == 11
+assert len(stage_history.to_frame().query("status == 'proposed'")) == 6
+retained_corners = stage_history.to_frame().loc[
+    stage_history.to_frame()["run_id"].str.startswith("corner-")
+]
+assert len(retained_corners) == 4
+run_family_counts = pd.Series(
+    {
+        "retained corners": 4,
+        "axial points": 4,
+        "center replicates": 3,
+        "reserved confirmations": 6,
+    },
+    name="runs",
+)
+run_family_counts
+
+# A corrected instrument value is a new revision, not an overwrite. The current
+# history still has 17 stable run IDs and the prior value remains auditable.
+stage_history = correct_stage_value(
+    stage_history,
+    "corner-1",
+    "response",
+    {"etch": 445.5},
+    reason="Re-read retained wafer after instrument calibration",
+    corrected_at="2026-01-17",
+)
+assert len(stage_history.current_runs) == 17
+assert len(stage_history.to_frame(all_revisions=True)) == 18
+stage_history.to_frame(all_revisions=True).tail(3)[
+    ["run_id", "revision", "status", "previous_value", "correction_reason"]
+]
+
+# The pause is explicit. The proposal names what each possible continuation would
+# reduce, with proposed work ranked before replication of completed runs.
+paused = propose_next_stage(stage_history, model="quadratic response surface")
+assert paused.paused
+pause_review = pd.DataFrame([item.to_dict() for item in paused.candidates])
+print("pause decision:", paused.next_action)
+pause_review[["source_status", "action", "uncertainty_reduced", "run_ids"]]
+
+# Continue only after the owner accepts the proposed confirmation budget.
+continue_decision = {
+    "decision": "continue",
+    "reason": "Confirm the boundary candidate against a same-day reference",
+    "uncertainty": "candidate response, reference response, and process drift",
+}
+continue_decision
+
+# %% [markdown]
+# ## Fit the retained stage and mark extrapolation
+#
+# Only completed observations enter this fit. The admissible coded square is the
+# region supported by the response-surface stage. We evaluate prediction variance on
+# one shared grid, so every displayed comparison uses the same 10,201 settings rather
+# than changing the grid to make one design look better. `analyze_stage` integrates
+# the quadratic fit, steepest path, lack-of-fit check, desirability point and its
+# interval. If its stationary point leaves the square, it reports that fact instead
+# of clipping the point and pretending it was measured.
+
+# %%
+admissible = {"power": (-1.0, 1.0), "pressure": (-1.0, 1.0)}
+variance_grid = region[["power", "pressure"]].drop_duplicates().reset_index(drop=True)
+assert len(variance_grid) == 101 * 101
+surface = analyze_stage(
+    stage_history,
+    response="etch",
+    factors=("power", "pressure"),
+    stage="response-surface exploration",
+    admissible_region=admissible,
+    steepest_steps=4,
+)
+print("classification:", surface.classification)
+print("stationary point:", surface.stationary_point[["power", "pressure"]].round(3).to_dict())
+print("extrapolation:", surface.extrapolation)
+print("recommendations:", surface.recommendations)
+assert surface.lack_of_fit is not None
+assert surface.steepest_path is not None
+assert surface.desirability_intervals.shape[0] == 1
+prediction_grid = variance_grid.copy()
+prediction_grid["predicted_etch"] = doe.predict(surface.fit, prediction_grid)
+prediction_grid.head()
+
+# %%
+fig, ax = plt.subplots(figsize=(7, 5))
+ax.scatter(
+    surface.data["power"], surface.data["pressure"],
+    c=surface.data["etch"], cmap="viridis", s=70, edgecolor="k", label="executed stage runs",
+)
+ax.scatter(
+    [surface.stationary_point["power"]], [surface.stationary_point["pressure"]],
+    marker="*", s=250, c="red", edgecolor="k", label="unconstrained stationary point",
+)
+ax.axvline(-1, color="grey", lw=0.8)
+ax.axvline(1, color="grey", lw=0.8)
+ax.axhline(-1, color="grey", lw=0.8)
+ax.axhline(1, color="grey", lw=0.8)
+ax.set(xlabel="power (coded)", ylabel="pressure (coded)", title="Stage surface and admissible region")
+ax.legend(loc="best")
+fig.tight_layout()
+
+# %% [markdown]
+# The unconstrained stationary point is outside the admissible square, so it is an
+# extrapolation rather than a confirmed optimum. The next action is to collect
+# measurements toward it or reduce the optimization region. The four corners remain
+# in the history; no response is replaced by a model prediction.
+
+# %%
+# The candidate is deliberately one step beyond the supported square to show how a
+# confirmation result carries the extrapolation warning instead of overwriting history.
+candidate_runs = pd.DataFrame(
+    {
+        "run_id": ["confirm-candidate-1", "confirm-candidate-2", "confirm-candidate-3"],
+        "power": [1.15, 1.15, 1.15],
+        "pressure": [-1.0, -1.0, -1.0],
+        "etch": [519.0, 520.0, 518.0],
+    }
+)
+reference_runs = pd.DataFrame(
+    {
+        "run_id": ["confirm-reference-1", "confirm-reference-2", "confirm-reference-3"],
+        "power": [0.0, 0.0, 0.0],
+        "pressure": [0.0, 0.0, 0.0],
+        "etch": [426.0, 425.0, 427.0],
+    }
+)
+confirmation = confirm_candidate(
+    stage_history,
+    candidate_runs,
+    reference_runs,
+    response="etch",
+    factors=("power", "pressure"),
+    surface=surface,
+    admissible_region=admissible,
+    engineering_tolerance=3.0,
+)
+print("confirmation status:", confirmation.status)
+print("review categories:", confirmation.review_categories)
+print("observed contrast:", round(confirmation.observed_difference, 2))
+confirmation.comparison_table
+assert confirmation.status == "review"
+assert "extrapolation" in confirmation.review_categories
+assert confirmation.history is stage_history
+assert len(confirmation.original_responses) == 18
+assert len(stage_history.current_runs) == 17
+
+# %% [markdown]
+# Confirmation compares only the new randomized candidate and reference runs with
+# the model prediction. Here the candidate is outside the supported region, so the
+# report requires review. A disagreement is categorized as drift, measurement, or
+# extrapolation; the original stage responses and the correction revision remain
+# unchanged. Confirmation is therefore a separate decision, not a silent extension
+# of the exploratory fit.
+
+# %% [markdown]
 # ## Pitfalls to avoid
 #
 # - Attributing a screening signal to one setting before checking aliases.
@@ -321,8 +558,10 @@ fig.tight_layout()
 #   Eight mirror runs separated those signals.
 # - Power, pressure and their interaction merit investigation. The search also
 #   retained gas flow and time, so we account for their variation in the fit.
-# - We retained all 16 responses and added seven wafers, for 23 runs in total.
-#   Confirm high power (+1) and low pressure (−1) before changing production.
+# - The original response-surface comparison retains 16 responses and evaluates a
+#   seven-run augmentation. The auditable 0.11 `StageHistory` records 17 stable runs:
+#   four retained corners, four axial points, three centers, and six reserved
+#   confirmations. Only the randomized confirmation result can support adoption.
 #
 # ## What to do next
 #

@@ -131,7 +131,16 @@ class MetricSpec:
         }
 
 
-GuardrailMetric = MetricSpec
+@dataclass(frozen=True)
+class GuardrailMetric(MetricSpec):
+    """A predeclared metric whose harm margin can block adoption."""
+
+    role: str = "guardrail"
+
+    def __post_init__(self) -> None:
+        if self.role != "guardrail":
+            raise ValueError("GuardrailMetric role must be 'guardrail'")
+        super().__post_init__()
 
 
 @dataclass(frozen=True)

@@ -13,11 +13,7 @@ from hypothesis import strategies as st
 
 import doe4all
 from doe4all.personal.analysis import Verdict, analyze_results, confidence_label
-from doe4all.personal.plans import (
-    plan_before_after,
-    plan_combinations,
-    plan_comparison,
-)
+from doe4all.personal.plans import plan_before_after, plan_combinations, plan_comparison
 
 matplotlib.use("Agg")
 

@@ -3,6 +3,33 @@
 All notable changes to doe4all are recorded here. The project is alpha software, so
 minor releases may include API changes before `1.0.0`.
 
+## [Unreleased]
+
+## [0.11.0] - 2027-01-01
+
+### Added
+
+- Sequential protocols that retain the fixed-horizon A/B analysis as the default and
+  explicitly select precision adjustment, scheduled monitoring or Bayesian conversion
+  decisions.
+- Assignment-unit precision and ratio-metric analysis with pre-treatment history,
+  missingness counts, practical thresholds and guardrail-aware decision rules.
+- Planned 50%, 75% and 100% monitoring with Lan--DeMets alpha spending,
+  O'Brien--Fleming-type boundaries, resumable state and exploratory handling for
+  unscheduled or uncalibrated looks.
+- Beta-binomial posterior probabilities, credible intervals, expected loss and
+  prior/threshold/loss sensitivity for conversion metrics.
+- Shareable sequential reports in Markdown and HTML, including protocol, data quality,
+  estimates, stopping state, posterior/loss tables, limitations and next action.
+
+### Documentation
+
+- Added the sequential and Bayesian experimentation guide and API reference.
+- Added decision-rule examples for adoption, guardrail harm, inconclusive evidence,
+  review-data blockers and exploratory segments.
+- Released the sequential and Bayesian workflow with fixed-horizon preservation,
+  planned monitoring, Bayesian decisions, staged design history and confirmation.
+
 ## [0.10.0]
 
 ### Added
@@ -242,7 +269,9 @@ minor releases may include API changes before `1.0.0`.
 - Added personal experiment helpers and the associated quickstart notebook.
 - Expanded the technical design, analysis and model APIs.
 
-[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.10.0...HEAD
+[0.11.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.11.0
+[0.10.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.10.0
 [0.5.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.5.0
 [0.4.2]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.2
 [0.4.1]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.4.1
