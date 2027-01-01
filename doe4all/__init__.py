@@ -70,6 +70,19 @@ from doe4all.cases import (
     list_cases,
     load_case,
 )
+from doe4all.causal import (
+    DIDResult,
+    PanelAudit,
+    StaggeredDIDResult,
+    analyze_staggered_did,
+    did_staggered,
+    placebo_test,
+    plot_event_study,
+    plot_staggered_did,
+    staggered_did,
+    validate_did_panel,
+    validate_panel,
+)
 from doe4all.design import (
     DesignReport,
     DOptimalResult,
@@ -223,12 +236,23 @@ from doe4all.transform import (
 )
 from doe4all.validation import benchmark_planning, validate_plans
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 __all__ = [
     "BudgetOptimization",
     "minimum_detectable_effect",
     "optimize_budget",
+    "PanelAudit",
+    "StaggeredDIDResult",
+    "DIDResult",
+    "validate_panel",
+    "validate_did_panel",
+    "staggered_did",
+    "analyze_staggered_did",
+    "did_staggered",
+    "placebo_test",
+    "plot_staggered_did",
+    "plot_event_study",
     "power_sensitivity",
     "sensitivity_drivers",
     "design_power",
