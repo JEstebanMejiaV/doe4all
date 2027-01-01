@@ -147,14 +147,18 @@ from doe4all.mixture import (
 from doe4all.msa import CapabilityResult, GaugeRRResult, capability, gauge_rr
 from doe4all.nonparametric import friedman, kruskal, permutation_anova, welch_anova
 from doe4all.observational import (
+    EffectEstimate,
     ate_aipw,
     ate_ipw,
     ate_stratified,
     balance_table,
     bootstrap_ci,
+    crossfit_aipw,
     diff_in_diff,
+    ipw_effect,
     match_nearest,
     propensity_scores,
+    simulate_adoption,
     standardized_mean_difference,
 )
 from doe4all.optimal import (
@@ -209,6 +213,7 @@ from doe4all.robust import (
 from doe4all.selection import SelectionResult, aic, bic, loglik, select_model
 from doe4all.sensitivity import power_sensitivity, sensitivity_drivers
 from doe4all.simulation import PowerResult, power_design, simulate_power
+from doe4all.target_trial import ObservationalReport, TargetTrial, observational_report
 from doe4all.transform import (
     TransformResult,
     box_cox,
@@ -218,7 +223,7 @@ from doe4all.transform import (
 )
 from doe4all.validation import benchmark_planning, validate_plans
 
-__version__ = "0.7.9"
+__version__ = "0.8.0"
 
 __all__ = [
     "BudgetOptimization",
@@ -348,6 +353,13 @@ __all__ = [
     "sample_size_anova",
     "sample_size_ttest",
     "ate_aipw",
+    "EffectEstimate",
+    "ipw_effect",
+    "crossfit_aipw",
+    "simulate_adoption",
+    "TargetTrial",
+    "ObservationalReport",
+    "observational_report",
     "ate_ipw",
     "ate_stratified",
     "balance_table",

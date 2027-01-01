@@ -5,6 +5,21 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.8.0]
+
+### Added
+
+- Target-trial protocols and observational reports with support checks, fixed-scale
+  balance, effective sample size, separate matched populations and loss tables.
+- ATE and ATT inverse-probability weighting, refitted bootstrap and cross-fitted
+  AIPW for ATE with influence-function intervals.
+- Sensitivity to calipers, extreme weights, excluded people, hidden confounders
+  and missing outcomes. Case 07 includes simulation results and a DoubleML check.
+
+### Changed
+
+- Nearest propensity matching uses an ordered search with original-row tie breaking.
+
 ## [0.7.9]
 
 ### Added

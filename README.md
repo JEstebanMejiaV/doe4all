@@ -35,7 +35,7 @@ pip install "doe4all[plots]"   # adds matplotlib plots
 Python 3.10 or later is supported. The project is currently **alpha software**: the API
 may change before `1.0.0`, and compatibility changes are recorded in the
 [change log](https://github.com/JEstebanMejiaV/doe4all/blob/main/CHANGELOG.md).
-The current version is `0.7.9`. The examples below use the conventional alias `import doe4all as doe`.
+The current version is `0.8.0`. The examples below use the conventional alias `import doe4all as doe`.
 
 
 
@@ -487,6 +487,30 @@ blocked factorials and response surfaces, constrained mixture regions, supersatu
 screening and scaling samples from the unit hypercube.
 
 
+## Who is comparable when adoption is voluntary?
+
+Use a common baseline and define the population before fitting an effect.
+Case 07 distinguishes a population gain of 4 units from a gain of 5.2
+among adopters.
+
+```python
+import doe4all as doe
+
+trial = doe.TargetTrial(
+    eligibility="Active at launch", baseline="2026-01-01", treatment="adopted",
+    intervention="Adopt now", alternative="Wait four weeks",
+    covariates=("experience",), post_treatment=("week_2",), follow_up="week 4",
+    outcome="output", losses="Missed visit", contrast="ATE",
+)
+study = doe.observational_report(doe.simulate_adoption(seed=807), trial)
+print(study.summary())
+```
+
+The [observational guide](https://jestebanmejiav.github.io/doe4all/observational/)
+shows how to change the target to ATT, inspect overlap and explore missing
+outcomes and hidden confounding. The report stops if the requested population
+lacks support.
+
 ## Choose a starting point
 
 | I want to... | Start here |
@@ -525,7 +549,8 @@ the main API remains focused on technical work.
 | `doe4all.power` | Power and sample size for t tests, ANOVA and factorial designs |
 | `doe4all.economics` | Two-group planning, budget limits, sensitivity, net benefit and gauge R&R alternatives |
 | `doe4all.simulation` | Power by simulation for arbitrary designs and models |
-| `doe4all.observational` | Propensity scores, balance, matching, IPW, AIPW and difference-in-differences |
+| `doe4all.observational` | Matching, IPW for ATE and ATT, cross-fitted AIPW, influence intervals and difference-in-differences |
+| `doe4all.target_trial` | Protocols, comparability, loss tables and sensitivity reports |
 | `doe4all.glm` | Binomial, Poisson and gamma generalized linear models |
 | `doe4all.ancova` | ANCOVA, adjusted means and equal-slope checks |
 | `doe4all.mixed` | Mixed models for repeated measures, split-plots and random blocks |
