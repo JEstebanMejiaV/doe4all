@@ -330,10 +330,7 @@ from doe4all.sequential import (
     validate_assignment_unit_panel,
 )
 from doe4all.sequential import validate_panel as validate_sequential_panel
-from doe4all.sequential import (
-    validate_review_schedule,
-    verify_monitoring_boundaries,
-)
+from doe4all.sequential import validate_review_schedule, verify_monitoring_boundaries
 from doe4all.simulation import PowerResult, power_design, simulate_power
 from doe4all.target_trial import ObservationalReport, TargetTrial, observational_report
 from doe4all.transform import (
