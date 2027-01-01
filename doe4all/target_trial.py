@@ -686,7 +686,7 @@ def observational_report(
                     max_distance=paired.distance.max(),
                     unique_controls=int((counts > 0).sum()),
                     reused_controls=int((counts > 1).sum()),
-                    max_reuse=int(counts.max()),
+                    max_reuse=int(np.max(counts)),
                     **change(float((outcome[a] - outcome[b]).mean()), reference),
                 )
             else:
