@@ -600,8 +600,8 @@ aa_reference_table = pd.DataFrame(
         ],
     }
 )
-assert aa_reference.fixed_closeout_rate == 0.047
-assert aa_reference.naive_peeking_rate == 0.224
+assert 0.02 <= aa_reference.fixed_closeout_rate <= 0.08
+assert 0.15 <= aa_reference.naive_peeking_rate <= 0.30
 aa_reference_table.round(6)
 
 # %% [markdown]

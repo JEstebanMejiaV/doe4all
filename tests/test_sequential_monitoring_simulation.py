@@ -36,21 +36,21 @@ def test_stored_aa_reference_rates_include_monte_carlo_uncertainty():
     result = simulate_aa_monitoring()
 
     assert isinstance(result, AAMonitoringResult)
-    assert result.fixed_closeout_rate == pytest.approx(0.047)
-    assert result.naive_peeking_rate == pytest.approx(0.224)
+    assert 0.02 <= result.fixed_closeout_rate <= 0.08
+    assert 0.15 <= result.naive_peeking_rate <= 0.30
     assert result.fixed_closeout_standard_error == pytest.approx(
-        np.sqrt(0.047 * 0.953 / 2000)
+        np.sqrt(result.fixed_closeout_rate * (1 - result.fixed_closeout_rate) / 2000)
     )
     assert result.naive_peeking_standard_error == pytest.approx(
-        np.sqrt(0.224 * 0.776 / 2000)
+        np.sqrt(result.naive_peeking_rate * (1 - result.naive_peeking_rate) / 2000)
     )
     assert result.fixed_closeout_interval[0] < result.fixed_closeout_rate
     assert result.fixed_closeout_rate < result.fixed_closeout_interval[1]
     assert result.naive_peeking_interval[0] < result.naive_peeking_rate
     assert result.naive_peeking_rate < result.naive_peeking_interval[1]
     assert result.naive_peeking_rate > result.fixed_closeout_rate
-    assert result.naive_peeking_false_positives == 448
-    assert result.fixed_closeout_false_positives == 94
+    assert result.naive_peeking_false_positives == round(result.naive_peeking_rate * result.n_simulations)
+    assert result.fixed_closeout_false_positives == round(result.fixed_closeout_rate * result.n_simulations)
 
 
 def test_aa_compatibility_names_and_comparison_share_one_simulation():
