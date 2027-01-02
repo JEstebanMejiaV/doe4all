@@ -22,8 +22,10 @@ Property tests use [Hypothesis](https://hypothesis.readthedocs.io). The `dev`
 profile (default) runs 25 examples per property and the `ci` profile 100. Tests
 marked `@pytest.mark.slow` are skipped unless `--runslow` or `RUN_SLOW` is set.
 
-Pull requests use a fast compatibility matrix. The full Python, Windows and macOS matrix
-runs on `main`, weekly and by manual dispatch.
+Pull requests and the full workflow test every declared Python version. The full workflow
+also runs on macOS, weekly and by manual dispatch. CI builds a source install and a wheel
+in isolated environments, then verifies imports from the installed package rather than the
+checkout.
 
 The Python examples in this documentation are run by `tests/test_docs.py`. Add
 `text` instead of `python` to a code fence to show code that must not run.
@@ -74,8 +76,9 @@ which repository and workflow is uploading, so no password or token is stored an
     ```
 
 2. Merge to `main` and wait for CI to pass (including the macOS job, which runs on `main`).
-3. Rehearse: *Actions > Publish > Run workflow* on `main`. It builds, tests the built
-   wheel and uploads to TestPyPI. Check the page and try
+3. Rehearse: *Actions > Publish > Run workflow* on `main`, check the
+   `Approve publishing this build to TestPyPI` box, and run the workflow. It builds, tests
+   the built wheel and uploads to TestPyPI. Check the page and try
    `pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ doe4all`.
 4. Publish: create a GitHub Release whose tag is `v` plus the version (for example
    `v0.1.0`). The workflow checks that the tag matches, builds, tests, waits for the
@@ -85,3 +88,10 @@ A version number can be used only once on PyPI, even if the release is deleted l
 so always rehearse on TestPyPI first. If something is wrong after publishing, release
 a new version (for example `0.1.1`); a broken release can be *yanked* on PyPI so that
 installers skip it.
+
+## Documentation deployment
+
+The Docs workflow builds and validates the site on relevant pushes, but it does not deploy
+from a push. To deploy, run it manually and select `Approve deployment of the built
+documentation to GitHub Pages`. The `github-pages` environment remains the final repository
+permission boundary and may also require configured environment reviewers.

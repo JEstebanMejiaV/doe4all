@@ -4,5 +4,7 @@
     options:
       members:
         - ExperimentReport
+        - Report
         - build_report
+        - create_report
         - export_report

@@ -1,59 +1,63 @@
-# Everyday experiments with a few lines
+# Everyday experiments with four simple functions
 
-`doe4all.personal` is the beginner-friendly part of the package. It answers small
-questions from daily life with ordinary Python lists and dictionaries. You do not need
-to learn design terminology before using it.
+`doe4all.personal` is the beginner route for a small, low-stakes comparison. It is
+for people who have a few repeated observations and want a short answer in plain
+English. It does not replace a study plan, a formal analysis, or professional advice.
 
-The full `doe4all` package is still available for larger or more technical studies. Use
-`doe4all.personal` when the question sounds like one of these:
+The facade intentionally contains only these four functions:
 
-- Which of two options gives a better result?
-- Which of a few two-choice settings changes the result?
-- Did something change between before and after?
+- `compare_options` compares two or more options from separate trial lists.
+- `compare_before_after` compares measurements from the same subjects before and after a
+  change.
+- `compare_settings` compares two-choice settings using a complete, repeated grid of
+  combinations.
+- `how_many_trials` gives a starting number of trials per option for a simple numeric
+  two-option comparison.
+
+The functions accept observations that have already been collected. They do not create
+an assignment order, randomize rows, identify the experimental unit, check whether an
+assignment was fair, or prove that one choice caused a change. Row order is meaningful
+only for the paired `before` and `after` inputs.
 
 ## Choose a function
 
-| Your question | Use | Give it |
-| --- | --- | --- |
-| Which options perform better? | `compare_options` | A dictionary such as `{"coffee": [7, 8, 6], "tea": [5, 6, 5]}` |
-| Did a change help the same people or things? | `compare_before_after` | Two lists in matching order |
-| Which combination of two-choice settings works best? | `compare_settings` | One dictionary per trial with a `result` field |
-| How many repetitions should I start with? | `how_many_trials` | A worthwhile difference and typical variation |
+| Question | Function | Required input | Returned result |
+| --- | --- | --- | --- |
+| Which options give better results? | `compare_options` | A mapping from at least two non-empty option names to at least two results per option. | A plain-text answer naming the leading option, its approximate difference from the runner-up, and a confidence label. |
+| Did a change alter the same subjects? | `compare_before_after` | Two sequences of at least three measurements, with matching positions for the same subjects or things. | A plain-text answer describing the average within-subject change and a confidence label. |
+| Which combination of two-choice settings looks best? | `compare_settings` | A sequence of records with two to four setting names and a `result`; every setting must have two choices and every combination at least two results. | A plain-text summary of setting effects, supported two-setting interactions, the best combination tried, and a confidence label. |
+| How many repetitions should I start with? | `how_many_trials` | A positive noticeable difference and positive typical variation in the same units. | A plain integer: the suggested number of trials **per option**. |
 
-All comparison functions need repeated observations. One result per option cannot show
-how much ordinary variation to expect.
+The three comparison functions accept numeric results, numeric text, or consistent yes/no
+results (`True`/`False`, or `yes`/`no`, `y`/`n`, `true`/`false`). Do not mix numeric and
+yes/no results, leave missing values, or use non-finite values. Keep the result definition
+and units the same across all rows. `how_many_trials` accepts positive finite numbers only.
 
-## A short workflow
+## Shared options and output
 
-1. Choose one result to measure and keep its units consistent.
-2. Decide what difference would change your decision before collecting data.
-3. Repeat every option under comparable conditions.
-4. Keep paired observations in the same order when using `compare_before_after`.
-5. Read the confidence word together with the estimated difference and its practical size.
+The comparison functions use the same optional arguments:
 
-`goal="higher"` is the default. Use `goal="lower"` for time, error or cost, or pass a
-numeric target when the best result is close to a particular value:
+- `goal="higher"` is the default. Use `goal="lower"` when smaller values are better.
+- Pass a numeric `goal` when results closest to a target are best. The comparison then
+  uses distance from that target rather than simply choosing the largest or smallest
+  value.
+- `noticeable_difference` is an optional positive value in the result's units. It says
+  what change would matter to your decision. For yes/no results, give a share such as
+  `0.10` for ten percentage points.
 
-```python
-from doe4all.personal import compare_options
+Each comparison returns one `str`, not a table or a structured estimate. It contains a
+short interpretation and `Confidence: clear`, `Confidence: likely`, or
+`Confidence: unsure`. The label describes how clearly the supplied observations separate
+the comparison under this small calculation. It is not the probability that the choice
+is correct, and it does not measure practical importance by itself.
 
-print(compare_options(
-    {"manual": [12, 10, 11], "automatic": [8, 9, 7]},
-    goal="lower",
-    noticeable_difference=2,
-))
-```
+## `compare_options`: separate trial lists
 
+### Input
 
-Open the [personal quickstart notebook](notebooks/12-personal-quickstart.ipynb) or
-[launch it in Google Colab](https://colab.research.google.com/github/JEstebanMejiaV/doe4all/blob/main/docs/notebooks/12-personal-quickstart.ipynb).
-Edit one data cell, run the next cell and read the answer. Colab can install the package
-inside its temporary session, so nothing needs to be installed on your computer.
-
-## Question
-
-Suppose you want to know whether coffee or tea helps you finish more pages in an hour.
-Try each option several times and keep the results in a dictionary:
+Pass a mapping whose keys are non-empty option names and whose values are sequences of
+at least two results. For example, each list can contain the result of trying one route,
+recipe, study method, or product several times:
 
 ```python
 from doe4all.personal import compare_options
@@ -67,77 +71,75 @@ answer = compare_options(
 print(answer)
 ```
 
-## Why it matters
+With more than two options, the short answer compares the best-looking option with the
+runner-up and says when the remaining options are further behind. It does not provide a
+separate adjusted conclusion for every pair.
 
-One good or bad day can make an option look better by accident. Repeating both options
-makes the comparison fairer. The function looks at all the results and gives a short
-answer in everyday English.
+### Interpretation
 
-## Data
+For numeric results, the answer compares average results, or average distance to a
+numeric target. For yes/no results, it compares the shares of `yes` answers. The function
+uses the observed spread to label the result `clear`, `likely`, or `unsure`. If you pass
+`noticeable_difference` and the data are compatible with a gap smaller than that value,
+it may say that the options are practically the same.
 
-The dictionary key is the name you want to see in the answer. The list contains the
-results from that option. Numbers are useful for counts, times, scores and measurements.
-The functions also accept yes/no values such as `True` and `False`, or `"yes"` and
-`"no"`.
-
-Keep the result in the same units for every option. If you are comparing times, use
-seconds or minutes consistently. If a smaller result is better, say so with
-`goal="lower"`.
-
-## Experiment
-
-Before collecting data, decide what would count as a worthwhile difference. For example,
-if one option must be at least two pages better before you would change your routine:
+For example, a lower-is-better comparison can be written as:
 
 ```python
 answer = compare_options(
-    {
-        "coffee": [7, 8, 6, 7, 8, 7],
-        "tea": [5, 6, 5, 6, 5, 6],
-    },
-    goal="higher",
+    {"manual": [12, 10, 11], "automatic": [8, 9, 7]},
+    goal="lower",
     noticeable_difference=2,
 )
 print(answer)
 ```
 
-Use `how_many_trials` when you are not sure how many repetitions to collect:
+### Assumptions and limitations
 
-```python
-from doe4all.personal import how_many_trials
+This function treats separate option lists as independent and does not randomize the
+trials. See [personal comparisons](limitations.md#personal-comparisons) for the full
+statement.
 
-trials_per_option = how_many_trials(
-    noticeable_difference=2,
-    typical_variation=1.5,
-)
-print(trials_per_option)
-```
+## `compare_before_after`: paired measurements
 
-The number is a practical starting point, not a command. Use more repetitions when the
-measurements vary a lot or when a small difference matters.
+### Input
 
-### Before and after
-
-Use two lists in the same order when you measure the same people or things twice:
+Pass `before` and `after` sequences with the same length and at least three positions.
+Position `i` in `before` must belong to the same person or thing as position `i` in
+`after`:
 
 ```python
 from doe4all.personal import compare_before_after
 
-print(
-    compare_before_after(
-        before=[50, 55, 60, 65],
-        after=[56, 61, 66, 71],
-    )
+answer = compare_before_after(
+    before=[50, 55, 60, 65],
+    after=[56, 61, 66, 71],
+    noticeable_difference=3,
 )
+print(answer)
 ```
 
-The first item in `before` belongs to the first item in `after`, the second to the second,
-and so on.
+### Interpretation
 
-### Several settings
+The function first forms one change for each position, `after - before`, then summarizes
+the average change. With `goal="higher"` or `goal="lower"`, the wording says whether the
+change moved in the requested direction. With a numeric goal, it instead asks whether the
+measurements moved closer to that target. A yes/no input compares the share of `yes`
+answers before and after.
 
-Use a list of dictionaries when every trial changes more than one setting. Each setting
-needs exactly two choices, and every complete combination needs at least two results:
+### Assumptions and limitations
+
+The two sequences are paired by position, so apply any sort or drop to both. The result
+is not automatically a causal effect. See
+[personal comparisons](limitations.md#personal-comparisons) for the full statement.
+
+## `compare_settings`: a complete two-choice grid
+
+### Input
+
+Pass one mapping per trial. Each mapping must contain a `result` and the same two to four
+setting names. Every setting must have exactly two non-empty text choices, every complete
+combination must appear, and every combination must have at least two results:
 
 ```python
 from doe4all.personal import compare_settings
@@ -152,67 +154,104 @@ trials = [
     {"rest": "120 s", "music": "music", "result": 45},
     {"rest": "120 s", "music": "music", "result": 46},
 ]
-print(compare_settings(trials))
+print(compare_settings(trials, noticeable_difference=2))
 ```
 
-## Answer
+A missing combination or a combination with only one result is rejected. The function
+also rejects rows with different keys, more or fewer than four settings, or a setting
+with anything other than two choices.
 
-For example, this call may produce:
+### Interpretation
 
-```text
-coffee gave the highest results: 7 on average, 1.5 more than tea (5.5). This is
-likely, but not certain: a gap this large would be unusual by luck alone, and a few
-more trials would make it clearer.
-Confidence: likely
+The answer describes how each choice changes the result when averaged across the other
+settings, then names the best combination that was actually tried. With numeric results,
+it may also report a clear two-setting interaction when the supplied grid supports that
+calculation. Yes/no results are summarized by shares and setting comparisons; the short
+answer does not promise interaction analysis for yes/no data.
+
+### Assumptions and limitations
+
+The function does not infer missing combinations and treats rows as independent. Its
+effects are screening summaries. See
+[personal comparisons](limitations.md#personal-comparisons) for the full statement.
+
+## `how_many_trials`: a starting number per option
+
+### Input and output
+
+Pass two positive finite numbers in the same units:
+
+- `noticeable_difference`: the smallest difference worth acting on;
+- `typical_variation`: the usual one-trial spread you expect.
+
+The function returns an `int`, not a total sample size and not a guarantee:
+
+```python
+from doe4all.personal import how_many_trials
+
+trials_per_option = how_many_trials(
+    noticeable_difference=2,
+    typical_variation=1.5,
+)
+print(trials_per_option)
 ```
 
-Each comparison returns text containing:
+### Interpretation and limitations
 
-- the option or setting that looks better;
-- the approximate size of the difference;
-- a confidence word: `clear`, `likely` or `unsure`.
+The current calculation is a simple two-option, equal-allocation, two-sided planning
+calculation targeting about 80% power at a 5% threshold. It uses the ratio of the
+noticeable difference to the typical variation and returns the suggested count for each
+option, with a minimum of two. The ratio must be large enough to produce a finite,
+reasonable suggestion.
 
-`unsure` does not mean that the options are equal. It means that the collected results
-are not enough to separate the difference from ordinary variation. Collect more results
-before making a change.
+Treat the integer as a planning starting point. For the cases it does not cover, see
+[personal comparisons](limitations.md#personal-comparisons) and use a professional design
+and sample-size workflow.
 
-<details>
-<summary>For curious readers</summary>
+## How to read the answer
 
-The simple functions use standard checks behind the scenes, but they deliberately do not
-print them in the main answer. Numeric comparisons use a difference of averages and an
-uncertainty interval. Yes/no comparisons use the shares of yes answers. Before-and-after
-comparisons use the change within each person or thing. The confidence word combines the
-amount of data and the size of the observed variation.
+`clear`, `likely`, and `unsure` are labels from simple calculations, not probabilities
+(see [personal comparisons](limitations.md#personal-comparisons)). A `clear` or `likely`
+answer still needs a practical check: is the difference large enough, measured reliably
+enough, and relevant to the people or process affected?
 
-An interval is a range of values that are compatible with the collected observations. A
-p-value is another way to describe how surprising the observed gap would be if there were
-no real difference. Neither one tells you whether a change is useful in real life, which
-is why the simple answer also reports the size of the difference.
+The four functions intentionally return no model table, interval, assignment record,
+estimand, or audit trail. If those are required, move to the [professional design
+route](design.md), the [analysis guide](analysis.md), or the [advanced observational
+guide](observational.md).
 
-The public functions return only the plain-language answer. If you need full tables,
-intervals or methods for a formal report, use the main `doe4all` modules instead.
+## Supported symbols
 
-</details>
+`doe4all.personal` has exactly four supported functions. Import them from
+`doe4all.personal`; they are intentionally not copied into the top-level `doe4all`
+namespace.
 
-## Common mistakes
+The public contract is the accepted input shape, validation behavior, returned type, and
+plain-language interpretation described on this page. The internal statistical
+calculation is a small screening shortcut, not an extension point.
 
-- Do not compare results measured in different units or with different definitions.
-- Do not put unrelated observations into the same option list.
-- For before-and-after data, never reorder one list without applying the same reorder to
-  the other list.
-- If several settings change in one trial, use `compare_settings` instead of treating
-  each setting as an independent option.
-- A `clear` answer means the data separate the options under this simple analysis. It
-  does not prove that the result will generalize to a different population or situation.
+```python
+from doe4all.personal import compare_options
 
-## What to do next
+answer = compare_options(
+    {"manual": [12, 10, 11], "automatic": [8, 9, 7]},
+    goal="lower",
+    noticeable_difference=2,
+)
+print(answer)
+```
 
-1. Decide what result you will measure before starting.
-2. Keep the other parts of the experiment as similar as possible.
-3. Try every option several times, rather than relying on one observation.
-4. Read the answer together with the size of the difference, not only the confidence word.
-5. If the answer is `unsure`, collect more observations and call the same function again.
+::: doe4all.personal
 
-These functions help organize small experiments. They are not medical, financial or
-professional advice, and they cannot remove bias from an unfair experiment.
+## Next step
+
+1. Decide the result, units, and worthwhile difference before collecting observations.
+2. Keep the conditions comparable and record every trial, including unsuccessful ones.
+3. Use the function that matches the data structure, then read the difference together
+   with its confidence label.
+4. Repeat the comparison on new observations before making an important change.
+5. If the question affects a medical, financial, safety-critical, or professional
+   decision, stop at this shortcut and use an appropriate qualified design and review.
+
+These functions help organize small experiments. They do not remove bias, establish
+randomization, or provide medical, financial, or professional advice.

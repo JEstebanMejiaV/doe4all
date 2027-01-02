@@ -1,17 +1,6 @@
-# Budget optimization
+<!-- doe4all-redirect: power.md#budget-optimization -->
+<meta http-equiv="refresh" content="0; url=../power/#budget-optimization">
 
-The search uses the largest affordable even run count for each reading count. The cheapest target sizes the study without the spending or production cap. Check both before scheduling. The SD limit and reduction refer to the combined SD of each part result.
+# Budget optimization has moved
 
-```python
-import doe4all as doe
-
-answer = doe.optimize_budget(budget=400, minimum_effect=1, sigma=1,
-    costs=doe.PlanCosts(preparation=100, per_run=25))
-assert answer.best_affordable.runs == 12
-assert answer.additional_budget == 550
-print(answer.options)
-```
-
-## API
-
-::: doe4all.budget
+This page is now [Power and sample size, budget optimization](power.md#budget-optimization).

@@ -76,6 +76,9 @@ R-squared            0.9894
 
 ## Where next
 
+- [Professional workflow](professional.md): connect a study brief, comparable design,
+  execution record, unit-aware analysis, audit, report, decision and independent
+  confirmation.
 - [Case studies](notebooks/index.md): thirteen realistic worked notebooks, from process
   optimization to A/B testing, beginner-friendly personal experiments and a complete
   twelve-run report in four formats, each with context, code, output and plots.
@@ -95,8 +98,11 @@ R-squared            0.9894
 - [Power and sample size](power.md) covers analytical power, simulation, budgets and measurement options.
 - [Observational studies](observational.md) covers comparability, ATE and ATT,
   matching, uncertainty, hidden confounding and missing outcomes.
-- [Advanced causal inference](causal.md): validate panels, estimate staggered-adoption
-  effects, inspect event time and test placebo periods.
+- [Advanced causal inference](advanced.md#staggered-adoption-difference-in-differences):
+  validate panels, estimate staggered-adoption effects, inspect event time and test
+  placebo periods.
+- [Limitations and assumptions](limitations.md): the single full statement of units,
+  estimands, uncertainty, missing data and exploratory methods.
 - [Robust design, mixtures and quality](quality.md): Taguchi, Scheffé models,
   gauge R&R and capability.
 

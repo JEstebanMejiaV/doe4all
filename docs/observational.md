@@ -143,7 +143,7 @@ outcome impact, assuming the same impact in both groups. The first scenario
 removes 1.875 units. The second tests reversal. Decisions compare a point
 estimate with a user-defined threshold and assume higher outcomes are better.
 
-The [example report with missing outcomes](examples/adoption-report.md)
+The [example report with missing outcomes](notebooks/adoption-report.md)
 shows the full output of `losses.to_markdown()` for this scenario.
 Loss counts refer to each scheduled measurement in the original cohort.
 The reference missing-outcome model predicts missing values using observed
@@ -157,10 +157,10 @@ If an entire arm lacks outcomes, the report stops.
 
 ## Case 07 validation
 
-The [full results](observational-validation.csv) include Monte Carlo errors,
+The [full results](notebooks/observational-validation.csv) include Monte Carlo errors,
 attempts and stops. Each scenario uses 10,000 cohorts of 1,000 independent
 users, with high experience drawn at probability 0.5, seed 807 and two
-folds. Run `python -m tools.validate_observational --workers 4 --output docs/observational-validation.csv`
+folds. Run `python -m tools.validate_observational --workers 4 --output docs/notebooks/observational-validation.csv`
 from the repository. ESS values are averages over cohorts.
 
 | Scenario | Method and target | Bias | 95% coverage | Treated ESS | Control ESS |
@@ -305,7 +305,8 @@ print(round(doe.diff_in_diff(panel, "outcome", "treated", "post"), 2))
 
 ## Assumptions to revisit
 
-Consistency, no residual confounding under the adjustment and positivity
-are required for causal interpretation. Observable balance alone cannot
-establish them. For the identifying assumptions and further examples see
+Causal interpretation of an adjusted difference depends on assumptions that balance
+cannot verify. They are stated in
+[observational and causal claims](limitations.md#observational-and-causal-claims). For
+the identifying assumptions and further examples see
 [Hernán and Robins, Causal Inference: What If](https://miguelhernan.org/whatifbook).

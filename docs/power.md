@@ -215,3 +215,115 @@ def one_study(rng):
 
 print(doe.simulate_power(one_study, n_sim=500, seed=1).power)
 ```
+
+## Adaptive power simulation
+
+Use the same analysis callback and alpha as at closeout. Under effect zero the rejection rate estimates type I error. Positive effects estimate power. Repeat a selected design with a fresh seed for independent validation. Stopping uses an exact binomial interval with a Bonferroni correction for all scheduled looks. Worker threads require a thread-safe callback that uses only its supplied generator. Validation failures count against operational power. Inspect the cause histogram before relying on the result.
+
+```python
+import doe4all as doe
+
+from functools import partial
+study = partial(doe.simulate_trial, runs=24, effect=1, unit_sd=.4,
+    distribution="t", readings=2, loss_rates=(.05, .1))
+print(doe.simulate_studies(study, seed=15, workers=2, batch_size=50,
+    half_width=.1, max_sim=200))
+```
+
+::: doe4all.adaptive
+
+## Predictive assurance
+
+Use independent planning distributions estimated from external information. Assurance counts significant improvements in the desired direction. Mean two-sided power includes significant effects in either direction. The share of parameter draws attaining the target answers a third question. The Wilson limits describe Monte Carlo error, while the 5th, 50th and 95th power percentiles summarize uncertainty in the inputs.
+
+```python
+import doe4all as doe
+
+result = doe.assurance(runs=24, effect_distribution=("normal", 1, .2),
+    sigma_distribution=("uniform", .8, 1.5), target_power=.8,
+    n_sim=10000, seed=42)
+print(result)
+```
+
+::: doe4all.assurance
+
+## Budget optimization
+
+The search uses the largest affordable even run count for each reading count. The cheapest target sizes the study without the spending or production cap. Check both before scheduling. The SD limit and reduction refer to the combined SD of each part result.
+
+```python
+import doe4all as doe
+
+answer = doe.optimize_budget(budget=400, minimum_effect=1, sigma=1,
+    costs=doe.PlanCosts(preparation=100, per_run=25))
+assert answer.best_affordable.runs == 12
+assert answer.additional_budget == 550
+print(answer.options)
+```
+
+::: doe4all.budget
+
+## Power for designed experiments
+
+Use a realized full or fractional factorial, an optimal schedule or a response surface matrix. Encode interaction and polynomial columns exactly as at closeout. Aliased terms and saturated fits stop the calculation. A coefficient for a coded ±1 main effect is half the high-minus-low difference. For split plots supply whole-plot IDs and random SDs. GLS assumes known variance ratios and does not estimate them by REML. For independent binomial or Poisson data specify the family and a simulation count.
+
+```python
+import doe4all as doe
+
+print(doe.anova_power([10, 11, 12], n=8, n_sim=500, seed=3))
+design = doe.full_factorial({"A": [-1,1], "B": [-1,1]}, replicates=3)
+print(doe.design_power(design, "A * B",
+    {"Intercept": 0, "A": 1, "B": 0, "A:B": .5}, "A:B", n_sim=500, seed=8))
+```
+
+::: doe4all.design_power
+
+## Measurement system optimization
+
+Every part is independently assigned. Compare a common panel across all parts with independent panels for each part. The required SD reduction is a fraction of the current repeatability SD. Missing values indicate an unattainable target with that configuration. A negative price ceiling means the upgraded option is already more expensive before buying the instrument. An undefined ceiling means the comparison lacks a qualifying alternative. Recommendations minimize cost among feasible target-achieving choices.
+
+```python
+import doe4all as doe
+
+import pandas as pd
+data = pd.DataFrame([(p, o, p + o + e) for p in range(5) for o in range(2)
+    for e in (-1, 1)], columns=["part", "op", "y"])
+gauge = doe.gauge_rr(data, "y", "part", "op")
+grid = doe.optimize_measurement(gauge, runs=[12, 24], readings=[1, 2, 3],
+    operators=[1, 2], minimum_effect=3, budget=500, instrument_cost=60,
+    costs=doe.PlanCosts(per_run=10, per_reading=2))
+print(grid[grid.recommended])
+```
+
+::: doe4all.measurement
+
+## Investment risk and information value
+
+Each row combines the null with one improvement scenario. The prior is the probability of a real benefit before observing the study. Costs other than margin are paid up front. ROI divides expected NPV by expected investment including delay and implementation. Payback measures when expected discounted cash recovers costs, with infinity for no recovery within the horizon. EVSI compares optimal decisions with and without a binary signal. EVPI is the perfect-information ceiling. Avoid counting lost margin a second time in error penalties.
+
+```python
+import doe4all as doe
+
+plans = doe.compare_plans([8,12], minimum_effect=1, sigma=1, assignment_unit="part",
+    budget=400, costs=doe.PlanCosts(100,25), benefit=doe.UnitBenefit(2,100,3), seed=9)
+print(doe.investment_analysis(plans, prior_benefit=.6, discount_rate=.05,
+    implementation_cost=100, opportunity_cost=20))
+```
+
+::: doe4all.returns
+
+## Joint power sensitivity
+
+The grid crosses all inputs. Compare the worst, equally weighted mean and best non-null powers at each size. Inspect failed cells before using averages. The driver ranking is descriptive and depends on the chosen ranges. Filter to one row per cell before drawing a heat map.
+
+```python
+import doe4all as doe
+
+from doe4all import plots
+grid = doe.power_sensitivity(runs=[12, 24], effects=[1, 2], sigma=[1, 1.5],
+    loss_rates=[0, .1], batch_sd=[0, .5], seed=42)
+print(doe.sensitivity_drivers(grid))
+plots.power_heatmap(grid.query("runs == 12 and loss_rate == 0 and batch_sd == 0"))
+```
+
+::: doe4all.sensitivity
