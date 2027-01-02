@@ -27,7 +27,7 @@ Environment: Windows, Windows PowerShell 5.1, Anaconda Python 3.14, MkDocs 1.6.1
 | Installed version | `python -c "import doe4all; print(doe4all.__version__)"` | pass | 2027-01-01 | Exit 0. Prints `0.11.1`. |
 | Installed-wheel tests | `DOE4ALL_EXPECT_INSTALLED=1 python -m pytest --import-mode=importlib -p no:cacheprovider -n auto -q <repo>/tests` | pass | 2027-01-01 | Exit 0. 875 passed, 25 skipped (24 slow, 1 no Excel writer), 12 warnings, 128 s. The installed-wheel test ran. |
 
-The table rows above were appended as tasks 4.1 to 4.3 ran; `tools/check_installed_package.py` ran in task 4.3.
+The table rows above were appended as tasks 4.1 to 4.3 ran; `tools/check_installed_package.py` ran in task 4.3. Each exit code was read as `%ERRORLEVEL%` through `cmd /c`, not through `$?`.
 
 Artifact SHA-256 (task 4.3):
 
