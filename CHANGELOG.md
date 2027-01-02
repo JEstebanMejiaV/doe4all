@@ -5,6 +5,53 @@ minor releases may include API changes before `1.0.0`.
 
 ## [Unreleased]
 
+## [0.11.1] - 2027-01-01
+
+### Changed
+
+- Version metadata, citation, security policy, release-state page and release checks now
+  declare `0.11.1` as the current release and `0.11.0` as the previous release. The
+  sequential and Bayesian functionality released in 0.11.0 stays exploratory where it
+  is uncalibrated.
+
+- Documentation consolidation reduces the published guides to 14 user pages plus three
+  engineering pages, without changing anything under `doe4all/`. The sequential and
+  Bayesian guide, its API page and the decision-rule examples remain in the navigation.
+  - New `docs/limitations.md` is the single full statement of limitations and assumptions.
+    The README and the Personal, Professional, Advanced, Observational and release-state pages
+    now keep one summary sentence and link to it.
+  - Merged user pages: `adaptive`, `assurance`, `budget`, `design_power`, `measurement`,
+    `returns` and `sensitivity` are now sections of `power.md`. `planning_report` and
+    `validation` are now sections of `design.md`. `causal` is now a section of `advanced.md`.
+    `api/personal` is now the "Supported symbols" section of `personal.md`.
+  - Merged engineering pages: `engineering/api-matrix`, `engineering/api-boundary-validation`
+    and `engineering/dependency-security` are now sections of
+    `engineering/quality-validation.md`. The published engineering pages are
+    `repository-map`, `release-state` and `quality-validation`.
+  - Relocated engineering pages: `architecture-boundaries`,
+    `performance-and-resource-behavior`, `warnings-and-failures`, `decisions/index` and
+    `decisions/adr-001-architecture-boundaries` moved to the unpublished `engineering-records/`
+    directory, which `CONTRIBUTING.md` links. The content inventory is
+    `engineering-records/docs-consolidation-inventory.md`.
+  - Relocated data files: `docs/observational-validation.csv` moved to
+    `docs/notebooks/observational-validation.csv` (this URL cannot be redirected), and
+    `docs/examples/adoption-report.md` moved to `docs/notebooks/adoption-report.md`.
+  - Every retired page URL keeps a redirect stub that is excluded from the navigation.
+    Documentation structure tests in `tests/test_docs_structure.py` check redirects, links,
+    API directives and the single limitations statement.
+
+- CI now exercises every supported Python version, validates clean source and wheel
+  installations in isolation, checks release metadata, and requires explicit confirmation
+  before TestPyPI or GitHub Pages deployment.
+
+- Dependency, package-content and workflow checks now keep optional features isolated,
+  validate the Poetry lock and metadata, and reject local assistant or generated artifacts
+  from CI and distributions.
+
+- Runtime behavior is unchanged from 0.11.0. Stricter boundary validation, stable
+  `assign_variants` ordering and additional numerical warnings are not part of this
+  release.
+
 ## [0.11.0] - 2027-01-01
 
 ### Added
@@ -269,7 +316,8 @@ minor releases may include API changes before `1.0.0`.
 - Added personal experiment helpers and the associated quickstart notebook.
 - Expanded the technical design, analysis and model APIs.
 
-[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/JEstebanMejiaV/doe4all/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.11.0
 [0.10.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.10.0
 [0.5.0]: https://github.com/JEstebanMejiaV/doe4all/releases/tag/v0.5.0
