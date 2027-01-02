@@ -20,8 +20,21 @@ Environment: Windows, Windows PowerShell 5.1, Anaconda Python 3.14, MkDocs 1.6.1
 | Release state | `python tools/check_release_state.py` | pass | 2027-01-01 | Exit 0. "current 0.11.1, previous 0.11.0". |
 | Repository hygiene | `python tools/check_repository_hygiene.py` | pass | 2027-01-01 | Exit 0. "no local artifacts are tracked". |
 | Version | `python tools/check_version.py` | pass | 2027-01-01 | Exit 0. "version 0.11.1 is consistent". |
+| Build | `python -m build --outdir %TEMP%\d4a-dist-43` | pass | 2027-01-01 | Exit 0. Built `doe4all-0.11.1.tar.gz` and `doe4all-0.11.1-py3-none-any.whl` in a fresh directory outside the repository. Branch head `5748519`. |
+| twine check | `python -m twine check --strict <dist>\*` | pass | 2027-01-01 | Exit 0. Wheel and sdist PASSED. Check only, nothing uploaded. |
+| Dependency hygiene, dist | `python tools/check_dependency_hygiene.py --dist <dist>` | pass | 2027-01-01 | Exit 0. |
+| Installed package | `python tools/check_installed_package.py` (isolated venv, cwd in %TEMP%) | pass | 2027-01-01 | Exit 0. Imports from the venv `site-packages`. Wheel installed with `[plots,docs]` plus pytest, hypothesis, pytest-xdist, nbformat, nbclient, ipykernel, as in `publish.yml`. |
+| Installed version | `python -c "import doe4all; print(doe4all.__version__)"` | pass | 2027-01-01 | Exit 0. Prints `0.11.1`. |
+| Installed-wheel tests | `DOE4ALL_EXPECT_INSTALLED=1 python -m pytest --import-mode=importlib -p no:cacheprovider -n auto -q <repo>/tests` | pass | 2027-01-01 | Exit 0. 875 passed, 25 skipped (24 slow, 1 no Excel writer), 12 warnings, 128 s. The installed-wheel test ran. |
 
-`tools/check_installed_package.py` needs an installed wheel, so it runs in task 4.3. Each exit code above was read as `%ERRORLEVEL%` through `cmd /c`, not through `$?`.
+The table rows above were appended as tasks 4.1 to 4.3 ran; `tools/check_installed_package.py` ran in task 4.3.
+
+Artifact SHA-256 (task 4.3):
+
+- `doe4all-0.11.1-py3-none-any.whl`: `71EC0FDE8A3170EE40DD3FC6D7282A69665DE610E3CEAA835FA211266B9E2EF7` (284352 bytes)
+- `doe4all-0.11.1.tar.gz`: `FF315E56370A81C583181401AA445AFB5F6F0172390F5ED4AF905E685DB5E9B3` (255611 bytes)
+
+`git check-ignore` confirms `dist` and `.venv` are ignored. Exit codes were read through `cmd /c`. The temporary venv and dist directory were removed afterward.
 
 ## Formatter scope
 
