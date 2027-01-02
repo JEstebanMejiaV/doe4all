@@ -167,3 +167,34 @@ grid = doe.full_factorial({"a": [-1.0, 0.0, 1.0], "b": [-1.0, 0.0, 1.0]})
 bigger = doe.augment_d_optimal(start, grid, "a + b + a:b + I(a**2) + I(b**2)", n_add=4)
 print(len(folded), len(composite), len(bigger))
 ```
+
+## Planning reports and decisions
+
+The decision reviews the cheapest analytically adequate plan or the most powerful affordable one. It withholds confirmation when simulation is absent, any lower power bound misses the target, a fit fails, the null rate is convincingly excessive or a scenario has negative expected net benefit. The Spanish narrative gives the missed-detection risk and additional budget. Markdown and Excel carry the underlying tables. PDF and HTML include a graphical comparison when plotting is available.
+
+```python
+import doe4all as doe
+comparison = doe.compare_plans([8,12,16], budget=400, costs=doe.PlanCosts(100,25),
+    minimum_effect=1, sigma=1, assignment_unit="part", seed=7)
+report = doe.create_planning_report(comparison)
+print(report.interpretation.summary())
+report.to_markdown("planning.md")
+report.to_html("planning.html")
+```
+
+::: doe4all.planning_report
+
+## Planning validation and benchmarks
+
+Choose checks before inspecting the validation seed. The first case tests whether nominal power survives losses and noise. The benchmark compares independent parts, paired blocks and three runs per tray. Timings are local medians including sizing and five scenarios. Compare machines or releases under identical settings. A failed target under stress is a design limitation. Check analytical agreement and null calibration separately.
+
+```python
+import doe4all as doe
+plans = doe.compare_plans([12,34], minimum_effect=1, sigma=1, assignment_unit="part",
+    costs=doe.PlanCosts(100,25), budget=950, n_sim=0, seed=42)
+validation = doe.validate_plans(plans, seed=123)
+print(validation[["runs","scenario","rejection_rate","coverage","passed","issues"]])
+print(doe.benchmark_planning(n_sim=500, repeats=2))
+```
+
+::: doe4all.validation

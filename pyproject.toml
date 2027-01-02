@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "doe4all"
-version = "0.11.0"
+version = "0.11.1"
 description = "Python package for the design and analysis of experiments and observational studies"
 authors = ["Juanes Mejia <juanesteban8@gmail.com>"]
 readme = "README.md"
@@ -23,7 +23,15 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Intended Audience :: Manufacturing",
     "Intended Audience :: Healthcare Industry",
+    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Mathematics",
     "Typing :: Typed",
@@ -38,6 +46,7 @@ python = "^3.10"
 numpy = ">=1.23"
 pandas = ">=1.5"
 scipy = ">=1.11"
+tomli = { version = ">=2.0", python = "<3.11" }
 matplotlib = { version = ">=3.5", optional = true }
 mkdocs = { version = ">=1.5", optional = true }
 mkdocs-material = { version = ">=9.5", optional = true }
@@ -55,6 +64,7 @@ matplotlib = ">=3.5"
 pre-commit = ">=3.0"
 mypy = ">=1.10"
 pytest-xdist = ">=3.0"
+coverage = ">=7.0"
 black = ">=26.1"
 isort = ">=5.13"
 nbformat = ">=5.9"
@@ -80,7 +90,16 @@ warn_unused_configs = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-filterwarnings = [
-    "ignore::RuntimeWarning",
-    "ignore:Computation of the confidence interval:UserWarning",
-]
+addopts = ["-ra", "--strict-config", "--strict-markers"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+xfail_strict = true
+empty_parameter_set_mark = "fail_at_collect"
+
+[tool.coverage.run]
+source = ["doe4all"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true

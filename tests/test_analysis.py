@@ -1,4 +1,5 @@
 import itertools
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -229,9 +230,14 @@ def test_aliases_are_one_signal_and_zero_pse_cannot_select_effects(sign):
 
 
 # Feature: doe-library, Property 17: Lenth scale equivariance
-@pytest.mark.filterwarnings("ignore:Lenth's pseudo standard error is zero:UserWarning")
+_NONZERO_EFFECT = st.one_of(
+    st.floats(-20, -1e-6, allow_nan=False, allow_infinity=False),
+    st.floats(1e-6, 20, allow_nan=False, allow_infinity=False),
+)
+
+
 @given(
-    st.lists(st.floats(-20, 20, allow_nan=False), min_size=7, max_size=15),
+    st.lists(_NONZERO_EFFECT, min_size=7, max_size=15),
     st.floats(0.1, 10),
 )
 def test_lenth_scale_equivariance(vals, c):
@@ -338,7 +344,10 @@ def _quad_data(params):
 @given(quad_params())
 def test_rsm_recovers_exact_model(params):
     b0, b, a, c = params
-    fr = doe.fit(_quad_data(params), "y", doe.analysis.rsm_formula(["x1", "x2"]))
+    with warnings.catch_warnings(record=True) as notices:
+        warnings.simplefilter("always", RuntimeWarning)
+        fr = doe.fit(_quad_data(params), "y", doe.analysis.rsm_formula(["x1", "x2"]))
+    assert all(issubclass(notice.category, RuntimeWarning) for notice in notices)
     est = fr.coefficients["estimate"]
     assert est["Intercept"] == pytest.approx(b0, abs=1e-7)
     assert est["x1"] == pytest.approx(b[0], abs=1e-7)
@@ -446,7 +455,10 @@ def test_steepest_path_monotone(slopes, ascent, seed):
     df = doe.full_factorial({"x1": [-1.0, 1.0], "x2": [-1.0, 1.0]})
     sign = [1, -1]
     df["y"] = 5 + sign[0] * slopes[0] * df["x1"] + sign[1] * slopes[1] * df["x2"]
-    f = doe.fit(df, "y", "x1 + x2")
+    with warnings.catch_warnings(record=True) as notices:
+        warnings.simplefilter("always", RuntimeWarning)
+        f = doe.fit(df, "y", "x1 + x2")
+    assert all(issubclass(notice.category, RuntimeWarning) for notice in notices)
     path = doe.steepest_path(f, steps=5, step_size=0.5, ascent=ascent)
     diffs = np.diff(path["predicted"])
     assert (diffs >= -1e-9).all() if ascent else (diffs <= 1e-9).all()

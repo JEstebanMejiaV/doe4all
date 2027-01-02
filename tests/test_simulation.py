@@ -1,6 +1,7 @@
 """Regression cases for invalid tests and failed fits in power simulations."""
 
 import importlib
+import warnings
 from dataclasses import replace
 
 import numpy as np
@@ -54,6 +55,11 @@ def test_glm_failures_are_reported_and_never_reject(monkeypatch, bad_fit):
         result = original(data, response, formula, **kwargs)
         if formula == bad_fit and not failed:
             failed = True
+            warnings.warn(
+                "GLM did not converge; results may be unreliable",
+                RuntimeWarning,
+                stacklevel=1,
+            )
             return replace(result, converged=False)
         return result
 
@@ -64,16 +70,35 @@ def test_glm_failures_are_reported_and_never_reject(monkeypatch, bad_fit):
     monkeypatch.setattr(module, "glm", fit)
     monkeypatch.setattr(module, "compare_glm", compare)
     design = pd.DataFrame({"a": [-1, 1] * 30})
-    with pytest.warns(UserWarning, match="1 of 3"):
-        result = doe.power_design(
-            design, "a", {"Intercept": 0, "a": 0.3}, "a", "poisson", n_sim=3, seed=5
-        )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        with pytest.warns(UserWarning, match="1 of 3"):
+            result = doe.power_design(
+                design, "a", {"Intercept": 0, "a": 0.3}, "a", "poisson", n_sim=3, seed=5
+            )
     assert result.n_failed == 1 and result.n_valid == 2 and result.n_sim == 3
     assert result.power == 2 / 3
     assert result.ci == pytest.approx(
         stats.binomtest(2, 3).proportion_ci(method="wilson")
     )
     assert "Failed" in result.summary()
+
+
+def test_unexpected_glm_runtime_warning_remains_visible(monkeypatch):
+    module = importlib.import_module("doe4all.glm")
+    original = module.glm
+
+    def fit(data, response, formula, **kwargs):
+        warnings.warn("unexpected numerical condition", RuntimeWarning, stacklevel=1)
+        return original(data, response, formula, **kwargs)
+
+    monkeypatch.setattr(module, "glm", fit)
+    design = pd.DataFrame({"a": [-1, 1] * 30})
+    with pytest.warns(RuntimeWarning, match="unexpected numerical condition"):
+        result = doe.power_design(
+            design, "a", {"Intercept": 0, "a": 0.3}, "a", "poisson", n_sim=1, seed=5
+        )
+    assert result.n_failed == 0 and result.n_valid == 1
 
 
 @pytest.mark.parametrize("p", [np.nan, -1.0, 2.0])

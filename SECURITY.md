@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-Security fixes are applied to the latest released minor version. The currently
-supported line is:
+Security fixes are applied to the current released `0.11.x` line. The sequential and
+Bayesian functionality in that line is released but exploratory where uncalibrated.
 
 | Version | Supported |
 | --- | --- |
-| 0.2.x | Yes |
-| 0.1.x | No |
+| 0.11.x | Yes |
+| Older release lines | No |
 
 ## Reporting a vulnerability
 

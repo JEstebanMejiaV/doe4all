@@ -13,11 +13,19 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      approve_testpypi:
+        description: "Approve publishing this build to TestPyPI"
+        required: true
+        type: boolean
+        default: false
 
 jobs:
   build:
     name: Build and check the distribution
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -26,25 +34,40 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Check the version (and the release tag)
+      - name: Repository hygiene
+        run: python tools/check_repository_hygiene.py
+      - name: Check the release state and version
         run: |
           if [ "${{ github.event_name }}" = "release" ]; then
             python tools/check_version.py "${{ github.event.release.tag_name }}"
           else
             python tools/check_version.py
           fi
+          python tools/check_release_state.py
       - name: Build the wheel and the source distribution
         run: |
-          python -m pip install --upgrade pip build twine
+          python -m pip install --upgrade pip build twine "poetry>=2.5,<3"
+          poetry check --lock
           python -m build
+          python tools/check_dependency_hygiene.py --dist dist
           python -m twine check --strict dist/*
-      - name: Test the built wheel
-        # "pytest" (not "python -m pytest") with importlib mode keeps the source tree
-        # off sys.path, so the tests import the wheel that is about to be uploaded.
+      - name: Validate the built wheel in an isolated environment
         run: |
-          python -m pip install "$(ls dist/*.whl)[plots]" pytest hypothesis pytest-xdist
-          (cd "$RUNNER_TEMP" && python -c "import doe4all; print('testing', doe4all.__file__)")
-          DOE4ALL_EXPECT_INSTALLED=1 pytest --import-mode=importlib -p no:cacheprovider -n auto -q
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          env_python="$RUNNER_TEMP/wheel-env/bin/python"
+          "$env_python" -m pip install --upgrade pip
+          wheel="$(find dist -maxdepth 1 -name '*.whl' -print -quit)"
+          test -n "$wheel"
+          "$env_python" -m pip install "${wheel}[plots,docs]" pytest hypothesis pytest-xdist nbformat nbclient ipykernel
+          (
+            cd "$RUNNER_TEMP"
+            "$env_python" "$GITHUB_WORKSPACE/tools/check_installed_package.py"
+          )
+          (
+            cd "$RUNNER_TEMP"
+            DOE4ALL_EXPECT_INSTALLED=1 "$env_python" -m pytest \
+              --import-mode=importlib -p no:cacheprovider -n auto -q "$GITHUB_WORKSPACE/tests"
+          )
       - uses: actions/upload-artifact@v5
         with:
           name: python-package-distributions
@@ -52,7 +75,7 @@ jobs:
 
   publish-testpypi:
     name: Publish to TestPyPI
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.approve_testpypi == true
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -60,6 +83,7 @@ jobs:
       name: testpypi
       url: https://test.pypi.org/p/doe4all
     permissions:
+      actions: read
       id-token: write  # mandatory for Trusted Publishing
     steps:
       - uses: actions/download-artifact@v6
@@ -81,6 +105,7 @@ jobs:
       name: pypi
       url: https://pypi.org/p/doe4all
     permissions:
+      actions: read
       id-token: write  # mandatory for Trusted Publishing
     steps:
       - uses: actions/download-artifact@v6

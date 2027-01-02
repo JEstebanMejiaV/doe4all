@@ -1,6 +1,7 @@
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from scipy import stats
 
 import doe4all as doe
 
@@ -51,6 +52,18 @@ def test_factorial_power_monotone(effect, sigma):
 def test_known_value():
     # Textbook value: d=0.5, alpha=0.05, power=0.8 needs about 64 per group.
     assert doe.sample_size_ttest(0.5) == 64
+
+
+def test_power_ttest_matches_independent_noncentral_t_reference():
+    effect_size, n, alpha = 0.5, 20, 0.05
+    degrees_of_freedom = 2 * n - 2
+    noncentrality = effect_size * (n / 2.0) ** 0.5
+    critical_value = stats.t.ppf(1 - alpha / 2, degrees_of_freedom)
+    expected = stats.nct.sf(
+        critical_value, degrees_of_freedom, noncentrality
+    ) + stats.nct.cdf(-critical_value, degrees_of_freedom, noncentrality)
+
+    assert doe.power_ttest(effect_size, n, alpha) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("bad", [0, 1, -0.1, 1.5])

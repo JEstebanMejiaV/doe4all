@@ -7,6 +7,7 @@ import pytest
 import doe4all as doe
 
 
+@pytest.mark.slow
 def test_anova_and_factorial():
     a = doe.anova_power([1, 2, 3], 6, n_sim=5000, seed=2)
     assert a.analytical_power == pytest.approx(doe.power_anova(np.std([1, 2, 3]), 3, 6))
@@ -21,6 +22,7 @@ def test_anova_and_factorial():
         )
 
 
+@pytest.mark.slow
 def test_whole_plot_and_count():
     d = pd.DataFrame({"A": np.repeat([-1, 1], 12), "plot": np.repeat(np.arange(8), 3)})
     args = (d, "A", {"Intercept": 0, "A": 0.5}, "A")

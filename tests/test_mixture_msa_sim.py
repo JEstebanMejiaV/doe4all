@@ -307,6 +307,7 @@ def _two_group(n):
     return pd.DataFrame({"x": np.repeat([-1.0, 1.0], n)})
 
 
+@pytest.mark.slow
 def test_simulated_power_matches_analytic_t_test():
     n, effect = 20, 0.8
     res = doe.power_design(
@@ -319,6 +320,7 @@ def test_simulated_power_matches_analytic_t_test():
     assert res.n_sim == 4000 and res.alpha == 0.05
 
 
+@pytest.mark.slow
 def test_simulated_type_one_error_and_monotonicity():
     null = doe.power_design(
         _two_group(20), "x", {"Intercept": 0.0, "x": 0.0}, "x", n_sim=4000, seed=2
@@ -340,6 +342,7 @@ def test_simulated_type_one_error_and_monotonicity():
     assert a == b
 
 
+@pytest.mark.slow
 def test_simulated_power_factorial_interaction():
     design = doe.full_factorial({"A": [-1, 1], "B": [-1, 1]}, replicates=4)
     coefs = {"Intercept": 0.0, "A": 0.0, "B": 0.0, "A:B": 1.0}
@@ -360,6 +363,7 @@ def test_simulated_power_factorial_interaction():
     assert joint.power > 0.9
 
 
+@pytest.mark.slow
 def test_simulate_power_with_custom_test():
     def run(rng):
         a, b = rng.normal(0, 1, 20), rng.normal(0.8, 1, 20)
@@ -376,6 +380,7 @@ def test_simulate_power_with_custom_test():
         doe.simulate_power(lambda rng: 0.5, n_sim=0)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("family", ["poisson", "binomial"])
 def test_simulated_glm_power(family):
     design = pd.DataFrame({"x": np.repeat([-1.0, 1.0], 40)})
