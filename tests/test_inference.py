@@ -64,9 +64,10 @@ def test_analysis_reports_factor_varying_inside_randomization_unit():
             "y": [1, 2, 1, 2, 1, 2],
         }
     )
-    result = doe.analyze_experiment(
-        data, "y", ["group"], randomized_by={"group": "unit"}
-    )
+    with pytest.warns(RuntimeWarning):
+        result = doe.analyze_experiment(
+            data, "y", ["group"], randomized_by={"group": "unit"}
+        )
 
     assert result.randomization.loc[0, "units_with_multiple_levels"] == 3
     assert not result.randomization.loc[0, "constant_within_unit"]

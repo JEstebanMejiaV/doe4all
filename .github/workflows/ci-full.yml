@@ -21,20 +21,32 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Repository hygiene
-        run: python tools/check_repository_hygiene.py
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
+      - name: Repository hygiene
+        run: python tools/check_repository_hygiene.py
+      - name: Dependency and security hygiene
+        run: python tools/check_dependency_hygiene.py
+      - name: Architecture boundaries
+        run: python tools/check_architecture.py
+      - name: Release metadata
+        run: |
+          python tools/check_version.py
+          python tools/check_release_state.py
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install ".[plots]" "black>=26.1" "isort>=5.13" "mypy>=1.10"
+          python -m pip install "poetry>=2.5,<3" ".[plots]" "black>=26.1" "isort>=5.13" "mypy>=1.10"
+      - name: Poetry lock consistency
+        run: poetry check --lock
       - name: black
-        run: black --check doe4all tests
+        run: black --check doe4all tests tools/*.py
       - name: isort
-        run: isort --check --profile black doe4all tests
+        run: isort --check --profile black doe4all tests tools/*.py
       - name: mypy
         run: mypy
 
@@ -56,6 +68,8 @@ jobs:
       MPLBACKEND: Agg
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -67,6 +81,41 @@ jobs:
       - name: pytest
         run: python -m pytest -n auto -ra
 
+  package:
+    name: Clean installation and wheel import
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: Install build tooling
+        run: |
+          python -m pip install --upgrade pip build
+      - name: Install from the clean checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/source-env"
+          "$RUNNER_TEMP/source-env/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/source-env/bin/python" -m pip install ".[plots]"
+          (
+            cd "$RUNNER_TEMP"
+            "$RUNNER_TEMP/source-env/bin/python" "$GITHUB_WORKSPACE/tools/check_installed_package.py"
+          )
+      - name: Build the wheel
+        run: python -m build --wheel --outdir dist
+      - name: Validate the built wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install --force-reinstall dist/*.whl
+          (
+            cd "$RUNNER_TEMP"
+            "$RUNNER_TEMP/wheel-env/bin/python" "$GITHUB_WORKSPACE/tools/check_installed_package.py"
+          )
   test-macos:
     name: Tests (macos-latest, Python 3.12)
     runs-on: macos-latest
@@ -77,6 +126,8 @@ jobs:
       MPLBACKEND: Agg
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

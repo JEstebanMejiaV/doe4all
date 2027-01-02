@@ -15,7 +15,7 @@ changes with tests are especially useful.
 ```bash
 git clone https://github.com/JEstebanMejiaV/doe4all.git
 cd doe4all
-pip install -e ".[plots]" pytest hypothesis pytest-xdist black isort mypy
+pip install -e ".[plots]" pytest hypothesis pytest-xdist coverage black isort mypy
 pip install -e ".[docs]"        # only when building the documentation
 pre-commit install               # optional, but recommended
 ```
@@ -35,8 +35,16 @@ lowest supported version.
 
 ```bash
 python tools/check_repository_hygiene.py
+python tools/check_dependency_hygiene.py
+python tools/check_release_state.py
+python tools/check_version.py
+python tools/check_architecture.py
+poetry check --lock
 python -m pytest tests/ -q
 python -m pytest tests/ --runslow -q
+python -m coverage erase
+python -m coverage run --branch -m pytest -ra
+python -m coverage report
 python -m black --check doe4all tests
 python -m isort --check --profile black doe4all tests
 python -m mypy
@@ -64,6 +72,20 @@ A pull request should include:
 
 Keep unrelated formatting or refactoring out of the pull request. Reviewers should be
 able to identify the statistical behavior from the diff.
+
+## Engineering records
+
+Architecture, performance, warning and decision records are kept outside the published
+documentation site in [`engineering-records/`](engineering-records/). The published
+engineering pages are `docs/engineering/repository-map.md`,
+`docs/engineering/release-state.md` and `docs/engineering/quality-validation.md`.
+
+- [Architecture boundaries](engineering-records/architecture-boundaries.md)
+- [Performance and resource behavior](engineering-records/performance-and-resource-behavior.md)
+- [Warnings and failures](engineering-records/warnings-and-failures.md)
+- [Decision records](engineering-records/decisions/index.md)
+- [ADR 001: architecture boundaries](engineering-records/decisions/adr-001-architecture-boundaries.md)
+- [Docs consolidation inventory](engineering-records/docs-consolidation-inventory.md)
 
 ## Releases
 

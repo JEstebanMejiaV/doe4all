@@ -274,9 +274,8 @@ def test_estimators_recover_distinct_targets_over_repeated_adoption():
 
 
 def test_case_07_published_operating_characteristics():
-    results = pd.read_csv(
-        Path(__file__).resolve().parents[1] / "docs" / "observational-validation.csv"
-    )
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    results = pd.read_csv(docs / "notebooks" / "observational-validation.csv")
     assert len(results) == 16 and results.reps.eq(10000).all()
     stopped = results.query("scenario=='no_support'")
     assert len(stopped) == 4 and stopped.stopped.eq(10000).all()

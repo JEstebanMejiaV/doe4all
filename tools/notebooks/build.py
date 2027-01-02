@@ -35,7 +35,14 @@ if sys.platform == "win32":  # the default Windows event loop is not supported b
     import warnings
 
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)  # removed in Python 3.16
+        warnings.filterwarnings(
+            "ignore",
+            message=(
+                r"'asyncio\.(WindowsSelectorEventLoopPolicy|set_event_loop_policy)'"
+                r" is deprecated and slated for removal in Python 3\.16"
+            ),
+            category=DeprecationWarning,
+        )
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

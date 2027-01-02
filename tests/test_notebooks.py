@@ -94,10 +94,14 @@ def test_notebook_executes(path, tmp_path, monkeypatch):
     nbclient = pytest.importorskip("nbclient")
     if sys.platform == "win32":
         import asyncio
-        import warnings
 
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
+        if sys.version_info >= (3, 14):
+            with pytest.warns(
+                DeprecationWarning,
+                match=r"asyncio\.(WindowsSelectorEventLoopPolicy|set_event_loop_policy)",
+            ):
+                asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        else:
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     monkeypatch.setenv("PYTHONIOENCODING", "utf-8")

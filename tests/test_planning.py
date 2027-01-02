@@ -54,6 +54,7 @@ def test_study_spec_round_trips_to_versioned_json(tmp_path):
     assert restored.factor_names == ("temperature", "pressure")
     assert restored.factors["temperature"].limits == (140, 190)
     assert restored.response == ("strength",)
+    assert restored.to_dict() == study.to_dict()
 
 
 def test_admissible_candidates_apply_limits_and_forbidden_combinations():
