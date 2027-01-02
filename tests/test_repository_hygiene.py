@@ -27,6 +27,12 @@ def test_kiro_resources_are_ignored_and_untracked():
     )
 
 
+def test_kiro_probe_matches_directory_ignore_pattern():
+    checker = _checker()
+
+    assert checker._IGNORED_LOCAL_PATHS[0] == ".kiro/"
+
+
 def test_generated_artifacts_are_ignored():
     checker = _checker()
 

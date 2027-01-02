@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 _IGNORED_LOCAL_PATHS = (
-    ".kiro",
+    ".kiro/",
     ".kiro/steering/example.md",
     ".kiro/skills/example/SKILL.md",
     ".kiro/specs/example/requirements.md",

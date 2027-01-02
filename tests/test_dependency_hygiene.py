@@ -22,6 +22,14 @@ def test_dependency_and_workflow_contracts_pass():
     assert checker.check() == []
 
 
+def test_python_310_toml_compatibility_is_declared():
+    checker = _checker()
+    dependency = checker._load_project()["tool"]["poetry"]["dependencies"]["tomli"]
+
+    assert dependency == {"version": ">=2.0", "python": "<3.11"}
+    assert checker.tomllib.loads("value = 1")["value"] == 1
+
+
 def test_runtime_foundation_and_optional_extras_are_explicit():
     checker = _checker()
 

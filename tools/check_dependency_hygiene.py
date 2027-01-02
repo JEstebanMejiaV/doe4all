@@ -12,14 +12,19 @@ import ast
 import re
 import sys
 import tarfile
-import tomllib
 import zipfile
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - exercised on Python 3.10
+    import tomli as tomllib
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 
 CORE_RUNTIME = frozenset({"numpy", "pandas", "scipy"})
+PYTHON_COMPATIBILITY = frozenset({"tomli"})
 OPTIONAL_RUNTIME = frozenset(
     {"matplotlib", "mkdocs", "mkdocs-material", "mkdocstrings", "mkdocs-jupyter"}
 )
@@ -60,7 +65,7 @@ def _project_issues() -> list[str]:
     if dependencies.get("python") != "^3.10":
         issues.append("[tool.poetry.dependencies] python must remain ^3.10")
 
-    runtime_names = set(dependencies) - {"python"}
+    runtime_names = set(dependencies) - {"python"} - PYTHON_COMPATIBILITY
     expected_names = CORE_RUNTIME | OPTIONAL_RUNTIME
     if runtime_names != expected_names:
         issues.append(
@@ -75,6 +80,12 @@ def _project_issues() -> list[str]:
         spec = dependencies.get(name)
         if not isinstance(spec, dict) or not spec.get("optional"):
             issues.append(f"optional dependency {name} must be marked optional")
+    for name in PYTHON_COMPATIBILITY:
+        spec = dependencies.get(name)
+        if not isinstance(spec, dict) or spec.get("python") != "<3.11":
+            issues.append(
+                f"compatibility dependency {name} must be limited to Python <3.11"
+            )
     actual_extras = {
         name: frozenset(values) for name, values in project.get("extras", {}).items()
     }
