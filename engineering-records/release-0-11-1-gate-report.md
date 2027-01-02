@@ -2,13 +2,33 @@
 
 Full_Gate results for the `release/0.11.1` branch. Result values: pass, fail-port, fail-baseline, skipped. Tasks 4.2 to 4.4 add their steps to this table.
 
-Environment: Windows, Windows PowerShell 5.1, Anaconda Python 3.14, MkDocs 1.6.1, pandoc 3.8, nbconvert 7.17.1. Branch head when tested: `097537f`.
+Environment: Windows, Windows PowerShell 5.1, Anaconda Python 3.14, MkDocs 1.6.1, pandoc 3.8, nbconvert 7.17.1. Branch head when tested: `097537f` (task 4.1) and `c95ba92` (task 4.2). Tools for 4.2: Black 26.5.1, isort 5.13.2, mypy 2.5.0, Poetry 2.5.4.
 
 | Step | Command | Result | Date | Note |
 | --- | --- | --- | --- | --- |
 | pytest, default selection | `python -m pytest -q` | pass | 2027-01-01 | 875 passed, 25 skipped, exit 0, 417 s. The skips are 24 slow tests and 1 installed-wheel test (`tests/test_release.py:44`, publish workflow only). The output shows 35 warnings (`RuntimeWarning`, `UserWarning`) from runtime code. They are visible because the global warning filters were dropped in 3.3. None of them is an error. |
 | pytest, slow tests | `$env:RUN_SLOW='1'; python -m pytest -q -m slow` | pass | 2027-01-01 | 24 passed, 876 deselected, exit 0, 338 s. Covers all 13 notebook executions (`tests/test_notebooks.py::test_notebook_executes`) and the slow simulations in `test_analysis.py`, `test_analysis_ext.py`, `test_design_power.py` and `test_mixture_msa_sim.py`. 10 visible `RuntimeWarning`s come from `doe4all/analysis.py:522` (divide by zero in `t = coef / std_err`). v0.11.0 hid them with its global `ignore::RuntimeWarning` filter. |
 | MkDocs strict build | `python -m mkdocs build --strict` | pass | 2027-01-01 | Exit 0. It prints no MkDocs `WARNING` or `ERROR` lines and no nav, link or anchor warnings. See "MkDocs exit status" below. |
+| Black, CI scope | `python -m black --check doe4all tests tools/*.py` | pass | 2027-01-01 | Exit 0, 133 files unchanged. Black 26.5.1. Command as in `ci.yml`, `ci-full.yml` and `quality-validation.md`. Branch head `c95ba92`. |
+| isort, CI scope | `python -m isort --check --profile black doe4all tests tools/*.py` | pass | 2027-01-01 | Exit 0. isort 5.13.2. `tools/*.py` means the eight top-level `tools/` scripts (see "Formatter scope" below). |
+| Black, whole tree | `python -m black --check .` | fail-baseline | 2027-01-01 | Exit 123. Only `tools/notebooks/src/*.py` fails: 11 sources cannot be parsed because of the `%matplotlib inline` cell magic, and `11-strength-training.py` would be reformatted. v0.11.0 gives the same result. Outside the CI scope. No change. |
+| isort, whole tree | `python -m isort --check-only .` | fail-baseline | 2027-01-01 | Exit 1. 572 errors are in the git-ignored `.cache/` directory (local vendored copies of third-party code). The remaining two are `tools/notebooks/src/12-personal-quickstart.py` and `13-reporting-12-runs.py`, which fail the same way at v0.11.0. Outside the CI scope. No change. |
+| mypy | `python -m mypy` (config `files = ["doe4all"]`); also `python -m mypy doe4all` | pass | 2027-01-01 | Both exit 0: "Success: no issues found in 53 source files". mypy 2.5.0. |
+| Poetry lock | `poetry check --lock` | pass | 2027-01-01 | Exit 0. Poetry 2.5.4. The output shows `[tool.poetry.*]` deprecation warnings, which v0.11.0 also shows. The port adds one more warning, "License classifiers are deprecated", because it brings over the `License ::` classifier. These are warnings only. |
+| Architecture check | `python tools/check_architecture.py` | pass | 2027-01-01 | Exit 0. "no new cycles, boundary violations, or duplicate paths". |
+| Dependency hygiene | `python tools/check_dependency_hygiene.py` | pass | 2027-01-01 | Exit 0. |
+| Release state | `python tools/check_release_state.py` | pass | 2027-01-01 | Exit 0. "current 0.11.1, previous 0.11.0". |
+| Repository hygiene | `python tools/check_repository_hygiene.py` | pass | 2027-01-01 | Exit 0. "no local artifacts are tracked". |
+| Version | `python tools/check_version.py` | pass | 2027-01-01 | Exit 0. "version 0.11.1 is consistent". |
+
+`tools/check_installed_package.py` needs an installed wheel, so it runs in task 4.3. Each exit code above was read as `%ERRORLEVEL%` through `cmd /c`, not through `$?`.
+
+## Formatter scope
+
+- CI runs Black and isort only on `doe4all tests tools/*.py`. The lint job in `ci.yml` and `ci-full.yml` runs on `ubuntu-latest` with the default bash shell. There, `tools/*.py` expands to the top-level scripts only. It does not match `tools/notebooks/build.py` or `tools/notebooks/src/*.py`. `docs/engineering/quality-validation.md` documents the same command.
+- Notebook sources are percent-format scripts with IPython cell magics, so Black cannot parse most of them. Task 3.5 reported the isort findings in sources 12 and 13. They fail the same way at v0.11.0, which was checked in a temporary detached worktree (`git worktree add --detach $env:TEMP\d4a-v0110-42 v0.11.0`, removed afterward). `git diff v0.11.0 HEAD -- tools/notebooks/src` is empty, so the port did not cause them. Reformatting the sources would change the generated notebooks, so they were left alone.
+- `tools/notebooks/build.py`, which the port changed, passes `black --check` and `isort --check-only` when checked directly.
+- The git-ignored `.cache/` directory is a local working directory. isort does not skip git-ignored paths by default, so `isort .` checks it. CI never sees it.
 
 ## Property checks from task 4.1
 
