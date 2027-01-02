@@ -118,7 +118,7 @@ Initial categories come from `git diff --name-status v0.10.0 v0.11.0` compared w
 
 ### Follow-ups for later tasks
 
-- 3.3: `mkdocs build --strict` returns exit 1 in this environment because of pandoc "Div unclosed" warnings from notebook conversion. No link, nav or anchor warnings. Confirm against a v0.11.0 worktree in 4.4.
+- 3.3 (resolved in 4.1): the reported `mkdocs build --strict` exit 1 was a Windows PowerShell 5.1 artifact. With `2>&1`, stderr lines become `NativeCommandError` records, which set `$?` to `False`. MkDocs itself exits 0 on the port and on v0.11.0. See "MkDocs exit status" in `release-0-11-1-gate-report.md`.
 - 3.4: `test_docs_structure.py` must allow the repeated `::: doe4all.sequential` directives in `docs/api/sequential.md` and count `sequential.md`, `examples/decision-rules.md` as user pages. `test_api_contracts.py` must not assert that `GuardrailMetric is MetricSpec`. `test_reproducibility_contracts.py` passes on v0.11.0, but its row-order invariance test for `assign_variants` passes by coincidence at seed 23, so trim or strengthen it before porting.
 - 3.3 (resolved): the global `ignore::RuntimeWarning` filter is dropped in `pyproject.toml`, as the docs say.
 
@@ -146,6 +146,10 @@ Test files came from `7a19f61` (`git checkout 7a19f61 -- <path>`), then were run
 | `test_docs.py::test_readme_routes_users_and_states_support_boundary` | adjusted | Snapshot asserted "current release line is `0.10.0`" and "unreleased preview work". Now matches any `X.Y.Z` release line and the v0.11.0 "part of the released line" wording, so 3.5 needs no edit here. |
 
 Results on v0.11.0 runtime: the ported and merged files above plus `test_personal_analysis.py` gave 344 passed, 23 skipped (slow/opt-in). `RUN_SLOW=1` on `test_design_power.py` and `test_mixture_msa_sim.py`: 22 passed. `black` and `isort --check` pass on `tests/`.
+
+### Task 4.1: tests and docs build
+
+- Default pytest: 875 passed, 25 skipped. Slow tests with `RUN_SLOW=1 -m slow`: 24 passed, including all 13 notebook executions. `mkdocs build --strict`: exit 0. No failure, so no fix commit. Details and the MkDocs exit-status analysis are in `release-0-11-1-gate-report.md`.
 
 ## Excluded or trimmed tests
 
