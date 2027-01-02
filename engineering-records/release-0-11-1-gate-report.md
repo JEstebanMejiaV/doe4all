@@ -1,6 +1,6 @@
 # Release 0.11.1 gate report
 
-Full_Gate results for the `release/0.11.1` branch. Result values: pass, fail-port, fail-baseline, skipped. Tasks 4.2 to 4.4 add their steps to this table.
+Full_Gate results for the `release/0.11.1` branch. Result values: pass, fail-port, fail-baseline, skipped. Tasks 4.1 to 4.3 added their steps to this table. Task 4.4 added the sections "Overall verdict" to "Remaining warnings and open items" at the end.
 
 Environment: Windows, Windows PowerShell 5.1, Anaconda Python 3.14, MkDocs 1.6.1, pandoc 3.8, nbconvert 7.17.1. Branch head when tested: `097537f` (task 4.1) and `c95ba92` (task 4.2). Tools for 4.2: Black 26.5.1, isort 5.13.2, mypy 2.5.0, Poetry 2.5.4.
 
@@ -56,3 +56,36 @@ Task 3.2 reported that `mkdocs build --strict` exited 1. The only output was pan
 - Evidence on the port: `python -m mkdocs build --strict 2>&1 | Out-Null` gives `$LASTEXITCODE=0` and `$?=False`. Under `cmd /c "... >NUL 2>&1 & echo %ERRORLEVEL%"`, the same build gives `ERRORLEVEL=0`. A successful `git worktree add ... 2>&1` was also reported as exit 1 in the same shell.
 - Baseline comparison: v0.11.0 was built in a temporary detached worktree (`git worktree add --detach $env:TEMP\d4a-v0110 v0.11.0`), which was removed afterward. The strict build exits 0 there too, with 200 pandoc `Div unclosed` lines and the same Material notice. The port prints 204 such lines. The line positions differ because the port's nav lists the notebooks in a different arrangement. The notebook files are identical to v0.11.0 (`git diff v0.11.0 HEAD -- docs/notebooks/*.ipynb` is empty). The pandoc lines are informational messages from notebook HTML conversion and do not affect `--strict`.
 - Classification: pass on both the port and v0.11.0. Nothing is hidden or suppressed, and no change was made. Later gate steps should read `$LASTEXITCODE` or run through `cmd /c`, and should not rely on `$?` after `2>&1`.
+
+## Overall verdict
+
+**Pass.** Every step in the table is `pass` or `fail-baseline`. No step is `fail-port` or `skipped`, and no fix commit was needed after the port.
+
+- Steps run: 21. Pass: 19. fail-baseline: 2 (whole-tree Black and whole-tree isort). fail-port: 0. skipped: 0.
+- The two fail-baseline rows are outside the CI scope. CI runs Black and isort on `doe4all tests tools/*.py` only, and both pass on that scope.
+- Gate date: 2027-01-01 (system date of the test machine, see "Release date").
+
+## Baseline comparison
+
+| Finding | Port | v0.11.0 | Class | Action |
+| --- | --- | --- | --- | --- |
+| `black --check .` fails on `tools/notebooks/src/*.py` (IPython cell magic not parseable, one file would be reformatted) | fails | fails, same result | fail-baseline | Recorded, unchanged. `git diff v0.11.0 HEAD -- tools/notebooks/src` is empty. |
+| `isort --check-only .` reports errors in `.cache/` and in notebook sources 12 and 13 | fails | fails, same result | fail-baseline | Recorded, unchanged. `.cache/` is git-ignored and local. |
+| `mkdocs build --strict` reported as exit 1 in task 3.2 | exit 0 | exit 0 | not a failure | Windows PowerShell 5.1 `2>&1` artifact. See "MkDocs exit status". |
+
+No failure exists on the port that is absent at v0.11.0. The baseline worktrees were detached, temporary and removed afterward. No step was re-run for task 4.4, because no step result changed after the 4.1 to 4.3 runs. Head `b93a202` only adds records to this report.
+
+## Remaining warnings and open items
+
+- **Newly visible runtime warnings.** The port drops v0.11.0's global `ignore::RuntimeWarning` and confidence-interval `UserWarning` filters, as `docs/engineering/quality-validation.md` requires. Warnings are now shown, and none is turned into an error. The default run shows 35 warnings, the slow run shows 10 `RuntimeWarning`s from `doe4all/analysis.py:522` (divide by zero in `t = coef / std_err`), and the installed-wheel run shows 12. The runtime is unchanged from v0.11.0, so these conditions already occurred there and were hidden. Follow-up for a runtime release, not this patch: decide whether the `analysis.py:522` case should be handled or warned about explicitly.
+- **Poetry deprecation warnings.** `poetry check --lock` prints `[tool.poetry.*]` deprecation warnings, as at v0.11.0, plus "License classifiers are deprecated" from the ported `License ::` classifier. Warnings only.
+- **Skipped tests.** The default run skips 24 slow tests (run separately and passing) and 1 installed-wheel test (ran and passed in the installed-wheel step).
+- **Excluded tests.** The port leaves out tests that assert runtime changes. See "Task 3.4: tests" in `release-0-11-1-port-notes.md`. Those changes stay on `chore/engineering-docs-and-quality`.
+- **`assign_variants` docstring.** The v0.11.0 docstring still claims row-order invariance, but the function is row-position based. The docs in this patch state the real behavior. The runtime was not edited.
+- **PowerShell 5.1.** Exit codes must be read through `$LASTEXITCODE` or `cmd /c`, not `$?` after `2>&1`.
+
+## Maintainer confirmations needed
+
+- **Release date.** `2027-01-01` is the system date of the test machine, not a confirmed release date. It appears in `CHANGELOG.md` (`[0.11.1] - 2027-01-01`), `CITATION.cff` (`date-released`) and this report. The 0.11.0 entry carries the same date. The Maintainer must confirm or correct it in both files before tagging. `tools/check_release_state.py` requires a dated `[0.11.1]` section and a `date-released` value, so a change must keep both in sync.
+- **Support policy.** `SECURITY.md` and `docs/engineering/release-state.md` now support the `0.11.x` line and mark `0.10.x` and older as unsupported (previously `0.10.x` was supported and 0.11.0 was a preview). This is a policy decision made during the port. The Maintainer should confirm it before merge.
+- **Publishing.** Nothing was tagged, pushed, uploaded or published by this gate. The artifacts were built outside the repository and checked only.
